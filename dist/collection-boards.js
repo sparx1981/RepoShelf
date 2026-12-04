@@ -18,7 +18,7 @@ const inCollection=()=>!tabs.hidden;
 const onBoardsTab=()=>inCollection()&&activeMode()==='boards';
 const idOf=item=>String(item.id);
 const boardsFor=id=>boards.filter(b=>b.items.includes(id));
-const itemLink=id=>{const src=id.slice(3);return (src.startsWith('bg/')||src.startsWith('img/')||src.startsWith('ui/')?'/studio.html#':'/prompts.html#')+src};
+const itemLink=id=>{const src=id.slice(3);return (src.startsWith('bg/')||src.startsWith('img/')||src.startsWith('ui/')||src.startsWith('styles/')?'/studio.html#':'/prompts.html#')+src};
 
 // ---- panel (the Boards tab) -------------------------------------------------------------------------------------
 const panel=el('section',{id:'boards-panel',class:'boards-panel','aria-label':'Boards',hidden:true});
@@ -84,8 +84,8 @@ async function load(force=false){
  render();decorate()}
 // Names and categories of the items on a board come from the board's detail, loaded when the board is opened.
 async function openBoard(id){
- openId=id;render();
- try{const data=await A.request(API+'&board='+encodeURIComponent(id));for(const item of data.board.items||[])snapshots.set(item.id,item.snapshot||{});const b=boards.find(x=>x.id===id);if(b)b.items=(data.board.items||[]).map(idOf)}catch(e){setNotice(e.message||'That board could not be opened.',true)}
+ const user=A.user?.id;openId=id;render();
+ try{const data=await A.request(API+'&board='+encodeURIComponent(id));if(A.user?.id!==user)return;for(const item of data.board.items||[])snapshots.set(item.id,item.snapshot||{});const b=boards.find(x=>x.id===id);if(b)b.items=(data.board.items||[]).map(idOf);lastSignature=''}catch(e){if(A.user?.id!==user||openId!==id)return;setNotice(e.message||'That board could not be opened.',true)}
  render()}
 async function saveBoard(values){
  const body={name:values.name,description:values.description};if(values.id)body.id=values.id;
@@ -141,21 +141,21 @@ pickDialog.addEventListener('close',()=>{pickerFor=null;render()});
 
 // ---- "＋ Board" on collection cards ------------------------------------------------------------------------------
 function decorate(){
- const cards=grid.querySelectorAll('.card');
+ const cards=[...grid.querySelectorAll('.card'),...prompts.querySelectorAll('[data-resource-id]')];
  const active=inCollection()&&['all','likes'].includes(activeMode())&&Boolean(A.user)&&ready; // only saved projects can go on a board: not Forks or Recently viewed
  for(const card of cards){
   let button=card.querySelector('[data-board-add]');
-  const id=card.querySelector('[data-details]')?.dataset.details;
+  const id=card.dataset.resourceId||card.querySelector('[data-details]')?.dataset.details;
   if(!active||!id){button?.remove();continue}
   const count=boardsFor(id).length,label=count?`On ${plural(count,'board')}`:'＋ Board';
   if(!button){button=el('button',{type:'button',class:'board-add','data-board-add':id});(card.querySelector('.card-actions')||card).append(button)}
-  button.dataset.boardAdd=id;button.textContent=label;button.classList.toggle('on',count>0);button.setAttribute('aria-label',count?`${card.querySelector('h3')?.textContent||id} is on ${plural(count,'board')}. Change boards`:`Add ${card.querySelector('h3')?.textContent||id} to a board`)}}
+  button.dataset.boardAdd=id;button.textContent=label;button.classList.toggle('on',count>0);button.setAttribute('aria-label',count?`${card.querySelector('h3,strong')?.textContent||id} is on ${plural(count,'board')}. Change boards`:`Add ${card.querySelector('h3,strong')?.textContent||id} to a board`)}}
 
 // ---- events -----------------------------------------------------------------------------------------------------
 document.addEventListener('click',async event=>{
  const t=event.target;if(!(t instanceof Element))return;
  const add=t.closest('[data-board-add]');
- if(add){const id=add.dataset.boardAdd;if(!boards.length&&loadedFor!==A.user?.id)await load(true);openPicker(id,add.closest('.card')?.querySelector('h3')?.textContent||id);return}
+ if(add){const id=add.dataset.boardAdd;if(!boards.length&&loadedFor!==A.user?.id)await load(true);openPicker(id,add.closest('.card,[data-resource-id]')?.querySelector('h3,strong')?.textContent||id);return}
  if(!panel.contains(t))return;
  if(t.closest('[data-board-signin]')){window.RepoProfileMenu?.open?.();return}
  if(t.closest('[data-board-new]')){openForm(null);return}
@@ -174,6 +174,7 @@ new MutationObserver(()=>{if(!tabs.hidden&&A.user&&loadedFor!==A.user.id)void lo
 // Refetch each time My collection is opened, so changes made elsewhere are current.
 new MutationObserver(()=>{if(tabs.hidden)return;loadedFor=null;if(A.user)void load()}).observe(tabs,{attributes:true,attributeFilter:['hidden']});
 new MutationObserver(decorate).observe(grid,{childList:true});
+new MutationObserver(decorate).observe(prompts,{childList:true});
 window.addEventListener('reposhelf-account',()=>{if(A.user?.id!==loadedFor){boards=[];loadedFor=null;openId=null;snapshots.clear();lastSignature=''}if(!tabs.hidden)void load();render();decorate()});
 render();
 })();

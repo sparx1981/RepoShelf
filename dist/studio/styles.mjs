@@ -106,7 +106,7 @@ function tokenBlock(r) {
   return `<h3>Design tokens</h3><div class="styles-tokens">${row('Spacing', t.spacing)}${row('Corner radius', t.radius?.map(x => ({ n: x.n, v: `${x.n}: ${x.v}` })))}${row('Type sizes', t.type?.map(x => ({ n: x.n, v: `${x.n}: ${x.v}` })))}</div><p class="styles-note">Values are exactly as printed by the source, so units vary.</p>`;
 }
 
-export function stylesTool({ status = () => {} } = {}) {
+export function stylesTool({ status = () => {}, save = async () => {}, isSaved = () => false, isSaving = () => false, change = () => {} } = {}) {
   const root = document.getElementById('studio-styles');
   if (!root) return { activate() {} };
   const grid = document.getElementById('styles-grid'), count = document.getElementById('styles-count'), q = document.getElementById('styles-search'),
@@ -117,9 +117,23 @@ export function stylesTool({ status = () => {} } = {}) {
   const haystack = r => [r.name, ...r.tags, ...r.fonts.map(f => f.name), ...r.colours.flatMap(c => [c.name, c.hex, c.hex.slice(1)]), STYLE_SOURCES[r.tier]].join(' ').toLowerCase();
   const index = new Map(STYLES.map(r => [r.id, haystack(r)]));
 
+  function saveButton(r) {
+    const on = isSaved('ss:styles/' + r.id), busy = isSaving('ss:styles/' + r.id);
+    return `<button type="button" class="button outline styles-save" data-style-save="${r.id}" aria-label="${on ? 'Remove ' + esc(r.name) + ' from' : 'Add ' + esc(r.name) + ' to'} My collection"${busy ? ' disabled' : ''}>${busy ? 'Saving…' : on ? 'Saved · remove' : 'Add to My collection'}</button>`;
+  }
+  function refreshSaves() {
+    for (const button of root.querySelectorAll('[data-style-save]')) {
+      const r = STYLES.find(r => r.id === button.dataset.styleSave); if (!r) continue;
+      const on = isSaved('ss:styles/' + r.id), busy = isSaving('ss:styles/' + r.id);
+      button.disabled = busy;
+      button.textContent = busy ? 'Saving…' : on ? 'Saved · remove' : 'Add to My collection';
+      button.setAttribute('aria-label', (on ? 'Remove ' + r.name + ' from' : 'Add ' + r.name + ' to') + ' My collection');
+    }
+    const link = body.querySelector('[data-style-collection]'); if (link) link.hidden = !current || !isSaved('ss:styles/' + current.id);
+  }
   function card(r) {
     const sw = r.colours.slice(0, 8).map(c => `<span style="background:${safeHex(c.hex)}" title="${esc(c.name)} ${esc(c.hex)}"></span>`).join('');
-    return `<article class="styles-card"><button type="button" class="styles-open" data-id="${r.id}" aria-label="Open ${esc(r.name)} style record">${mock(r)}</button><div class="styles-meta"><h3>${esc(r.name)}</h3><span class="styles-badge ${r.tier}">${esc(STYLE_SOURCES[r.tier])}</span></div><div class="styles-swatches" aria-hidden="true">${sw}</div><p class="styles-cover">${coverage(r).map(([n, ok]) => `<span class="${ok ? 'has' : 'miss'}" title="${ok ? n + ' recorded' : n + ' not recorded'}">${n}</span>`).join('')}</p><p class="styles-tags">${r.tags.map(esc).join(' · ')}</p><label class="styles-cmp"><input type="checkbox" data-cmp="${r.id}"${picked.has(r.id) ? ' checked' : ''}> Compare</label></article>`;
+    return `<article class="styles-card"><button type="button" class="styles-open" data-id="${r.id}" aria-label="Open ${esc(r.name)} style record">${mock(r)}</button><div class="styles-meta"><h3>${esc(r.name)}</h3><span class="styles-badge ${r.tier}">${esc(STYLE_SOURCES[r.tier])}</span></div><div class="styles-swatches" aria-hidden="true">${sw}</div><p class="styles-cover">${coverage(r).map(([n, ok]) => `<span class="${ok ? 'has' : 'miss'}" title="${ok ? n + ' recorded' : n + ' not recorded'}">${n}</span>`).join('')}</p><p class="styles-tags">${r.tags.map(esc).join(' · ')}</p><div class="styles-card-actions">${saveButton(r)}<label class="styles-cmp"><input type="checkbox" data-cmp="${r.id}"${picked.has(r.id) ? ' checked' : ''}> Compare</label></div></article>`;
   }
   function render() {
     const term = q.value.trim().toLowerCase().replace(/^#/, ''), t = tier.value, g = tag.value;
@@ -132,15 +146,16 @@ export function stylesTool({ status = () => {} } = {}) {
     if (!bar) return; bar.hidden = picked.size === 0;
     bar.innerHTML = picked.size ? `<span>${picked.size} selected${picked.size < 2 ? ' – pick one more' : picked.size === 3 ? ' (most you can compare)' : ''}</span><button type="button" class="button" data-cmp-go${picked.size < 2 ? ' disabled' : ''}>Compare</button><button type="button" class="button outline" data-cmp-clear>Clear</button>` : '';
   }
-  function showCompare() { body.innerHTML = compareTable([...picked]); current = null; if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '') }
+  function showCompare() { body.innerHTML = compareTable([...picked]); current = null; change(); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '') }
   async function copy(text, button, done = 'Copied') {
     const old = button.textContent;
     try { await navigator.clipboard.writeText(text); button.textContent = done; status(done) } catch { button.textContent = 'Copy failed' }
     setTimeout(() => { button.textContent = old }, 1500);
   }
   function open(id) {
-    const r = STYLES.find(x => x.id === id); if (!r) return; current = r;
-    body.innerHTML = `<h2 id="styles-dialog-title">${esc(r.name)}</h2><p><span class="styles-badge ${r.tier}">${esc(STYLE_SOURCES[r.tier])}</span></p>
+    if (!built) build();
+    const r = STYLES.find(x => x.id === id); if (!r) return false; current = r;
+    body.innerHTML = `<h2 id="styles-dialog-title">${esc(r.name)}</h2><div class="styles-actions styles-save-actions">${saveButton(r)}<a class="studio-link" data-style-collection href="/#collection"${isSaved('ss:styles/' + r.id) ? '' : ' hidden'}>View in My collection · add to a board</a></div><p><span class="styles-badge ${r.tier}">${esc(STYLE_SOURCES[r.tier])}</span></p>
 <div class="styles-detail-mock">${mock(r)}</div>
 <h3>Colours</h3><div class="styles-chips">${r.colours.map(c => `<button type="button" class="styles-chip" data-hex="${safeHex(c.hex)}" aria-label="Copy ${esc(c.name)} ${esc(c.hex)}"><span style="background:${safeHex(c.hex)}"></span><b>${esc(c.name)}</b><code>${esc(safeHex(c.hex).toUpperCase())}</code><em>${esc(c.role)}</em></button>`).join('')}</div>
 ${r.alt ? `<p class="styles-note">${esc(r.alt)}</p>` : ''}
@@ -150,6 +165,7 @@ ${practice(r)}${measuredPanel(r)}${contrastBlock(r)}${tokenBlock(r)}<h3>Rules an
 <p class="styles-note">Brand names and marks belong to their owners. This record holds colour and type information only, not logos. Checked 4 December 2026.</p>
 <div class="styles-actions"><button type="button" class="button" data-act="prompt">Copy AI prompt</button><button type="button" class="button outline" data-act="css">Copy CSS variables</button><button type="button" class="button outline" data-act="close">Close</button></div>`;
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    change(); return true;
   }
 
   function build() {
@@ -161,14 +177,18 @@ ${practice(r)}${measuredPanel(r)}${contrastBlock(r)}${tokenBlock(r)}<h3>Rules an
     document.getElementById('styles-form').onsubmit = e => e.preventDefault();
     grid.addEventListener('change', e => { const c = e.target.closest('[data-cmp]'); if (!c) return; if (c.checked && picked.size >= 3) { c.checked = false; status('You can compare up to 3 styles'); return } c.checked ? picked.add(c.dataset.cmp) : picked.delete(c.dataset.cmp); updateBar() });
     bar?.addEventListener('click', e => { if (e.target.closest('[data-cmp-go]') && picked.size >= 2) showCompare(); else if (e.target.closest('[data-cmp-clear]')) { picked.clear(); render() } });
+    root.addEventListener('click', event => { const button = event.target.closest('[data-style-save]'); if (button && !button.disabled) void save('styles', { id: button.dataset.styleSave }) });
     grid.addEventListener('click', e => { const b = e.target.closest('.styles-open'); if (b) open(b.dataset.id) });
     body.addEventListener('click', e => {
       const chip = e.target.closest('.styles-chip'); if (chip) return void copy(chip.dataset.hex.toUpperCase(), chip.querySelector('code'), 'Copied');
-      const act = e.target.closest('[data-act]')?.dataset.act, btn = e.target.closest('[data-act]'); if (!act || !current) return;
+      const act = e.target.closest('[data-act]')?.dataset.act, btn = e.target.closest('[data-act]'); if (!act) return;
+      if (act === 'close') { dlg.close?.(); return }
+      if (!current) return;
       if (act === 'prompt') copy(aiPrompt(current), btn); else if (act === 'css') copy(cssVariables(current), btn); else dlg.close?.();
     });
+    dlg.addEventListener('close', () => { current = null; change() });
     dlg.querySelector('.close')?.addEventListener('click', () => dlg.close?.());
     render();
   }
-  return { activate(on) { if (on && !built) build() } };
+  return { activate(on) { if (on && !built) build(); if (!on && dlg.open) dlg.close?.() }, open, get: () => current?.id, close() { if (dlg.open) dlg.close?.(); current = null }, refreshSaves };
 }

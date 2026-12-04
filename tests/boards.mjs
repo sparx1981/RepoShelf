@@ -102,6 +102,15 @@ try{
  // by id, with paging
  const page=await me.callTool({name:'get_board',arguments:{board:landing,limit:1}});assert.equal(page.structuredContent.items.length,1);assert.equal(page.structuredContent.nextOffset,1);assert.equal((await me.callTool({name:'get_board',arguments:{board:landing,limit:1,offset:3}})).structuredContent.nextOffset,null);
  assert((await me.callTool({name:'get_board',arguments:{board:landing,limit:26}})).isError,'at most 25 items per page');
+ // Styles remain design references when an assistant reads a board.
+ likes[ME].set('ss:styles/stripe',{name:'Stripe',category:'Style',description:'Colour and typography reference.'});
+ const styleBoardId=boards.find(b=>b.name==='extra 0').id;
+ assert.equal((await put(styleBoardId,'ss:styles/stripe')).status,200);
+ const styleBoard=await me.callTool({name:'get_board',arguments:{board:styleBoardId}});
+ const style=styleBoard.structuredContent.items.find(i=>i.id==='ss:styles/stripe');
+ assert.equal(style.kind,'style');assert.equal(style.name,'Stripe');
+ assert.equal(style.url,'https://www.reposhelf.co.uk/studio.html#styles/stripe');
+ assert.match(style.note,/not a code repository/);
  // boards are private to their owner, and the operator key has none
  assert.equal((await other.callTool({name:'list_boards',arguments:{}})).structuredContent.boards.length,0);
  const hidden=await other.callTool({name:'get_board',arguments:{board:landing}});assert(hidden.isError);assert.match(hidden.content[0].text,/No board with that name or id/);assert(!hidden.content[0].text.includes('Marketing site starter'));
