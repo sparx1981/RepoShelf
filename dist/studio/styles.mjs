@@ -13,6 +13,9 @@ const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, 
 export function cssVariables(r) {
   const used = new Map();
   const lines = r.colours.map(c => { let n = slug(c.name) || 'colour'; const k = used.get(n) || 0; used.set(n, k + 1); if (k) n += '-' + (k + 1); return `  --${slug(r.name.split('(')[0])}-${n}: ${safeHex(c.hex).toUpperCase()};` });
+  const t = r.tokens || {}, base = slug(r.name.split('(')[0]);
+  const safeVal = v => /^[0-9a-z.%/ ]+$/i.test(v) ? v : null;
+  for (const [key, label] of [['spacing', 'space'], ['radius', 'radius'], ['type', 'type']]) for (const tk of t[key] || []) { const v = key === 'type' ? safeVal(tk.v) : tk.v; if (v && !/ \/ /.test(v)) lines.push(`  --${base}-${label}-${slug(tk.n) || 'x'}: ${v};`) }
   return `:root {\n${lines.join('\n')}\n}`;
 }
 
@@ -25,6 +28,10 @@ export function aiPrompt(r) {
   if (accent.length) parts.push(`Accent colours: ${accent.join(', ')}.`);
   if (neutral.length) parts.push(`Neutrals: ${neutral.join(', ')}.`);
   if (status.length) parts.push(`Status colours: ${status.join(', ')}.`);
+  const t = r.tokens || {}, list = a => (a || []).map(x => `${x.n} ${x.v}`).join(', ');
+  if (t.spacing?.length) parts.push(`Spacing scale: ${t.spacing.map(x => x.v).join(', ')}.`);
+  if (t.radius?.length) parts.push(`Corner radius: ${list(t.radius)}.`);
+  if (t.type?.length) parts.push(`Type sizes: ${list(t.type)}.`);
   const fonts = r.fonts.length ? `Typography: inspired by ${r.fonts.map(f => f.name).join(' and ')}. Use a similar freely available typeface if the original is not licensed for the project.` : 'Typography: choose a clean sans-serif that suits this palette.';
   const rules = r.notes.filter(n => /^Official/.test(n)).map(n => n.replace(/^Official:\s*/, '')).filter(n => !/logo|mark|trademark|merch|imitate|copy the/i.test(n));
   return [
@@ -33,6 +40,12 @@ export function aiPrompt(r) {
     rules.length ? `Documented style rules to follow: ${rules.join(' ')}` : '',
     'Build one reusable set of CSS variables from these values, keep text contrast at WCAG AA or better, and use the primary colour only for the main actions on each screen.'
   ].filter(Boolean).join('\n');
+}
+
+function tokenBlock(r) {
+  const t = r.tokens; if (!t) return '';
+  const row = (title, a) => a?.length ? `<div class="styles-token"><h4>${title}</h4><p>${a.map(x => `<code title="${esc(x.n)}">${esc(x.v)}</code>`).join('')}</p></div>` : '';
+  return `<h3>Design tokens</h3><div class="styles-tokens">${row('Spacing', t.spacing)}${row('Corner radius', t.radius?.map(x => ({ n: x.n, v: `${x.n}: ${x.v}` })))}${row('Type sizes', t.type?.map(x => ({ n: x.n, v: `${x.n}: ${x.v}` })))}</div><p class="styles-note">Values are exactly as printed by the source, so units vary.</p>`;
 }
 
 function mock(r) {
@@ -77,7 +90,7 @@ export function stylesTool({ status = () => {} } = {}) {
 <h3>Colours</h3><div class="styles-chips">${r.colours.map(c => `<button type="button" class="styles-chip" data-hex="${safeHex(c.hex)}" aria-label="Copy ${esc(c.name)} ${esc(c.hex)}"><span style="background:${safeHex(c.hex)}"></span><b>${esc(c.name)}</b><code>${esc(safeHex(c.hex).toUpperCase())}</code><em>${esc(c.role)}</em></button>`).join('')}</div>
 ${r.alt ? `<p class="styles-note">${esc(r.alt)}</p>` : ''}
 <h3>Typography</h3>${r.fonts.length ? `<ul>${r.fonts.map(f => `<li><strong>${esc(f.name)}</strong> <span>${esc(f.note)}</span></li>`).join('')}</ul><p class="styles-note">Previews use a stand-in font.</p>` : '<p class="styles-note">No typeface was stated in the sources read.</p>'}
-<h3>Rules and notes</h3><ul>${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+${tokenBlock(r)}<h3>Rules and notes</h3><ul>${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
 <h3>Sources</h3><ul>${r.links.map(l => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a></li>`).join('')}</ul>
 <p class="styles-note">Brand names and marks belong to their owners. This record holds colour and type information only, not logos. Checked 4 December 2026.</p>
 <div class="styles-actions"><button type="button" class="button" data-act="prompt">Copy AI prompt</button><button type="button" class="button outline" data-act="css">Copy CSS variables</button><button type="button" class="button outline" data-act="close">Close</button></div>`;
