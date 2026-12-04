@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+const root=new URL('../dist/',import.meta.url);
+const html=await readFile(new URL('studio.html',root),'utf8'),js=await readFile(new URL('studio.js',root),'utf8'),src=await readFile(new URL('studio/gamedev.mjs',root),'utf8');
+assert.match(html,/id="studio-tab-gamedev"[^>]*aria-controls="studio-gamedev"[^>]*>Game Dev</,'Game Dev tab exists');
+assert.match(html,/id="gamedev-tab-terms"[^>]*>Terms</);assert.match(html,/id="gamedev-tab-sound"[^>]*>Sound</);
+assert.match(html,/id="gamedev-sound"[^>]*hidden><h3>Sound<\/h3><p>Coming soon\.<\/p>/,'Sound says coming soon');
+assert.match(js,/'gamedev'/,'router knows the gamedev tab');
+const {GAMEDEV_TERM_COUNT}=await import('../dist/studio/gamedev.mjs');
+assert.equal(GAMEDEV_TERM_COUNT,34,'34 terms');
+const keys=[...src.matchAll(/^\s*\['[^']+', '([a-z]+)', '/gm)].map(m=>m[1]);
+assert.equal(keys.length,34);assert.equal(new Set(keys).size,34,'unique demo keys');
+const demoBlock=src.slice(src.indexOf('const demos'),src.indexOf('// [group'));
+for(const k of keys)assert.ok(new RegExp('\\n  '+k+'\\(c, t').test(demoBlock),'demo exists for '+k);
+assert.ok(!/gamedev-cheatsheet/i.test(src+html),'no source credit or link required');
+console.log('PASS: Game Dev tab has Terms (34 demos) and a Sound coming-soon panel.');
