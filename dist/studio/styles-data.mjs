@@ -432,5 +432,17 @@ export const STYLES = [
     preview: { bg: '#FFFFFF', surface: '#F7F7F7', text: '#222222', primary: '#B31B1B', accent: '#006699' },
     fonts: [],
     notes: ['Official: Cornell red should be the first colour people see, and the only one on media limited in colour.', 'Official: usage split is about 90% primary, 7% secondary and 3% accent.', 'Official: accent colours must never become the primary colour for a school, centre or department.'],
-    links: [{ label: 'Cornell colours', url: 'https://brand.cornell.edu/design-center/colors/' }] }
+    links: [{ label: 'Cornell colours', url: 'https://brand.cornell.edu/design-center/colors/' }] },
+  { id: 'sbb', name: 'SBB (Swiss Federal Railways)', tags: ['travel', 'transport', 'design system'], tier: 'official',
+    colours: [c('Red', '#EB0000', 'primary'), c('Red 125', '#C60018'), c('Red 150', '#A20013'), c('Blue', '#2D327D', 'secondary'), c('White', '#FFFFFF', 'neutral'), c('Milk', '#F6F6F6', 'neutral'), c('Cloud', '#E5E5E5', 'neutral'), c('Cement', '#BDBDBD', 'neutral'), c('Smoke', '#8D8D8D', 'neutral'), c('Metal', '#767676', 'neutral'), c('Anthracite', '#5A5A5A', 'neutral'), c('Iron', '#444444', 'neutral'), c('Charcoal', '#212121', 'neutral'), c('Black', '#000000', 'neutral')],
+    preview: { bg: '#FFFFFF', surface: '#F6F6F6', text: '#212121', primary: '#EB0000', accent: '#2D327D' },
+    fonts: [],
+    notes: ['Official: red is used for important navigation elements.', 'Official: colour ratios of 60%, 25%, 10% and 5% are guidelines, not exact rules.', 'Colours are exposed as --sbb-color-* CSS variables. The typography and spacing pages were not available, so no type or tokens are listed.'],
+    links: [{ label: 'SBB base colours', url: 'https://digital.sbb.ch/en/foundation/colors/base-colors/' }] },
+  { id: 'toyota', name: 'Toyota', tags: ['automotive'], tier: 'official',
+    colours: [c('Toyota Red', '#EB0A1E', 'primary'), c('Gray', '#58595B', 'neutral'), c('Black', '#000000', 'neutral'), c('White', '#FFFFFF', 'neutral')],
+    preview: { bg: '#FFFFFF', surface: '#F2F2F2', text: '#000000', primary: '#EB0A1E', accent: '#58595B' },
+    fonts: [{ name: 'Toyota Type', note: 'custom; Book, Semibold and Bold are the primary weights' }],
+    notes: ['Official: Toyota Red should always be used at full opacity.', 'Official: use only uppercase for headlines of 7 words or fewer; text is flush left, centred or staggered, never flush right.', 'Official: gray may be a secondary text colour when contrast stays legible; body leading is 145%.', 'The preview surface is illustrative.'],
+    links: [{ label: 'Toyota brand colours', url: 'https://brand.toyota.com/guidelines/visual/brand-colors' }, { label: 'Toyota typography', url: 'https://brand.toyota.com/guidelines/visual/typography' }] }
 ];
