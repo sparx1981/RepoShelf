@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {createLibraryService} from '../lib/library-service.mjs';
+let calls=0,fail=false,clock=1000;
+const rows=[{source:'siteshelf',source_id:'saas-landing',title:'SaaS landing page',category:'Landing pages',description:'A clean landing page.',type:'free',kind:'page',updated_at:'2026-10-01T00:00:00Z'},{source:'sceneai',source_id:'moody-intro',title:'Moody intro',category:'Video',description:'Cinematic text prompt.',type:'pro',kind:'text',created_at:'2026-09-01T00:00:00Z',prompt:'SECRET PROMPT TEXT'}];
+const lib=createLibraryService({promptRows:async()=>{calls++;if(fail)throw Error('down');return rows},now:()=>clock});
+const all=await lib.prompts({});assert.equal(all.total,2);assert(all.items.every(i=>!('prompt' in i)),'prompt text is never returned');assert(!JSON.stringify(all).includes('SECRET'));
+assert.equal((await lib.prompts({q:'landing'})).items[0].id,'siteshelf:saas-landing');
+assert.equal((await lib.prompts({kind:'text'})).items.length,1);
+assert.equal((await lib.prompts({category:'video'})).items.length,1,'category is case-insensitive');
+assert.equal((await lib.prompts({q:'nothing-matches'})).total,0);
+await lib.prompts({});assert.equal(calls,1,'results are cached');
+clock+=400000;fail=true;assert.equal((await lib.prompts({})).total,2,'a stale list is served when storage is down');
+const cold=createLibraryService({promptRows:async()=>{throw Error('down')}});await assert.rejects(cold.prompts({}),e=>e.status===503&&e.code==='temporarily_unavailable');
+await assert.rejects(lib.prompts({limit:0}),e=>e.status===400);await assert.rejects(lib.prompts({kind:'other'}),e=>e.status===400);await assert.rejects(lib.ui({q:'x'.repeat(501)}),e=>e.status===400);
+const ui=await lib.ui({q:'spotlight cards'});assert(ui.items.length>=1&&ui.items[0].previewUrl.startsWith('https://'));
+const groups=Object.keys((await lib.info()).uiComponents.groups);assert(groups.length>1);assert((await lib.ui({group:groups[0].toUpperCase(),limit:5})).items.every(i=>i.group===groups[0]));
+const bg=await lib.backgrounds({colour:'green',limit:5});assert(bg.items.length&&bg.items.every(i=>i.colour==='Green'));
+console.log('PASS: library search returns listing details only, filters case-insensitively, caches prompt listings, survives storage outages and validates input.');
