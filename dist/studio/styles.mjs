@@ -2,12 +2,12 @@
 // mock-up preview, copyable CSS variables and a prompt for AI tools.
 // Everything renders locally from styles-data.mjs; no logos are shown or fetched.
 import { STYLES, STYLE_SOURCES } from '/studio/styles-data.mjs';
+import { mock, practice, coverage, googleFontsHref, readableOn, provenanceBadge } from '/studio/styles-preview.mjs';
 
 const HEX = /^#[0-9A-F]{6}$/i;
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const safeHex = h => HEX.test(h) ? h : '#808080';
-const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b };
-export const readableOn = h => lum(safeHex(h)) > .4 ? '#111111' : '#FFFFFF';
+export { readableOn };
 const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 export function cssVariables(r) {
@@ -48,15 +48,6 @@ function tokenBlock(r) {
   return `<h3>Design tokens</h3><div class="styles-tokens">${row('Spacing', t.spacing)}${row('Corner radius', t.radius?.map(x => ({ n: x.n, v: `${x.n}: ${x.v}` })))}${row('Type sizes', t.type?.map(x => ({ n: x.n, v: `${x.n}: ${x.v}` })))}</div><p class="styles-note">Values are exactly as printed by the source, so units vary.</p>`;
 }
 
-function mock(r) {
-  const p = r.preview, on = readableOn(p.primary);
-  return `<div class="styles-mock" style="background:${safeHex(p.bg)};color:${safeHex(p.text)}" aria-hidden="true">
-<div class="sm-bar"><span style="background:${safeHex(p.primary)}"></span><i style="background:${safeHex(p.text)}"></i><i style="background:${safeHex(p.text)}"></i></div>
-<div class="sm-title" style="background:${safeHex(p.text)}"></div><div class="sm-line" style="background:${safeHex(p.text)}"></div><div class="sm-line short" style="background:${safeHex(p.text)}"></div>
-<div class="sm-row"><b class="sm-btn" style="background:${safeHex(p.primary)};color:${on}">Get started</b><b class="sm-btn ghost" style="border-color:${safeHex(p.primary)};color:${safeHex(p.text)}">Learn more</b></div>
-<div class="sm-card" style="background:${safeHex(p.surface)}"><span style="background:${safeHex(p.accent)}"></span><div><i style="background:${safeHex(p.text)}"></i><i style="background:${safeHex(p.text)}" class="short"></i></div></div></div>`;
-}
-
 export function stylesTool({ status = () => {} } = {}) {
   const root = document.getElementById('studio-styles');
   if (!root) return { activate() {} };
@@ -70,7 +61,7 @@ export function stylesTool({ status = () => {} } = {}) {
 
   function card(r) {
     const sw = r.colours.slice(0, 8).map(c => `<span style="background:${safeHex(c.hex)}" title="${esc(c.name)} ${esc(c.hex)}"></span>`).join('');
-    return `<article class="styles-card"><button type="button" class="styles-open" data-id="${r.id}" aria-label="Open ${esc(r.name)} style record">${mock(r)}</button><div class="styles-meta"><h3>${esc(r.name)}</h3><span class="styles-badge ${r.tier}">${esc(STYLE_SOURCES[r.tier])}</span></div><div class="styles-swatches" aria-hidden="true">${sw}</div><p class="styles-tags">${r.tags.map(esc).join(' · ')}</p></article>`;
+    return `<article class="styles-card"><button type="button" class="styles-open" data-id="${r.id}" aria-label="Open ${esc(r.name)} style record">${mock(r)}</button><div class="styles-meta"><h3>${esc(r.name)}</h3><span class="styles-badge ${r.tier}">${esc(STYLE_SOURCES[r.tier])}</span></div><div class="styles-swatches" aria-hidden="true">${sw}</div><p class="styles-cover">${coverage(r).map(([n, ok]) => `<span class="${ok ? 'has' : 'miss'}" title="${ok ? n + ' recorded' : n + ' not recorded'}">${n}</span>`).join('')}</p><p class="styles-tags">${r.tags.map(esc).join(' · ')}</p></article>`;
   }
   function render() {
     const term = q.value.trim().toLowerCase().replace(/^#/, ''), t = tier.value, g = tag.value;
@@ -89,8 +80,8 @@ export function stylesTool({ status = () => {} } = {}) {
 <div class="styles-detail-mock">${mock(r)}</div>
 <h3>Colours</h3><div class="styles-chips">${r.colours.map(c => `<button type="button" class="styles-chip" data-hex="${safeHex(c.hex)}" aria-label="Copy ${esc(c.name)} ${esc(c.hex)}"><span style="background:${safeHex(c.hex)}"></span><b>${esc(c.name)}</b><code>${esc(safeHex(c.hex).toUpperCase())}</code><em>${esc(c.role)}</em></button>`).join('')}</div>
 ${r.alt ? `<p class="styles-note">${esc(r.alt)}</p>` : ''}
-<h3>Typography</h3>${r.fonts.length ? `<ul>${r.fonts.map(f => `<li><strong>${esc(f.name)}</strong> <span>${esc(f.note)}</span></li>`).join('')}</ul><p class="styles-note">Previews use a stand-in font.</p>` : '<p class="styles-note">No typeface was stated in the sources read.</p>'}
-${tokenBlock(r)}<h3>Rules and notes</h3><ul>${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+<h3>Typography ${provenanceBadge(r, 'fonts')}</h3>${r.fonts.length ? `<ul>${r.fonts.map(f => `<li><strong>${esc(f.name)}</strong> <span>${esc(f.note)}</span></li>`).join('')}</ul><p class="styles-note">Free typefaces are shown as themselves. Licensed ones are shown in a similar free font and labelled below.</p>` : '<p class="styles-note">No typeface was stated in the sources read.</p>'}
+${practice(r)}${tokenBlock(r)}<h3>Rules and notes</h3><ul>${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
 <h3>Sources</h3><ul>${r.links.map(l => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a></li>`).join('')}</ul>
 <p class="styles-note">Brand names and marks belong to their owners. This record holds colour and type information only, not logos. Checked 4 December 2026.</p>
 <div class="styles-actions"><button type="button" class="button" data-act="prompt">Copy AI prompt</button><button type="button" class="button outline" data-act="css">Copy CSS variables</button><button type="button" class="button outline" data-act="close">Close</button></div>`;
@@ -99,6 +90,7 @@ ${tokenBlock(r)}<h3>Rules and notes</h3><ul>${r.notes.map(n => `<li>${esc(n)}</l
 
   function build() {
     built = true;
+    const href = googleFontsHref(STYLES); if (href && document.head && !document.querySelector('link[data-styles-fonts]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.dataset.stylesFonts = '1'; document.head.appendChild(l) }
     tag.innerHTML = '<option value="">All categories</option>' + tags.map(t => `<option value="${esc(t)}">${esc(t[0].toUpperCase() + t.slice(1))}</option>`).join('');
     tier.innerHTML = '<option value="">All sources</option>' + Object.entries(STYLE_SOURCES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
     q.oninput = render; tier.onchange = render; tag.onchange = render;

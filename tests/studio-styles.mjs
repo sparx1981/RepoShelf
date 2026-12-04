@@ -22,7 +22,7 @@ for(const r of STYLES){
 }
 assert.ok(STYLES.filter(r=>r.tier==='official').length>=70,'official-tier records exist');
 assert.ok(STYLES.filter(r=>r.tokens).length>=27,'design-system records carry tokens');
-const src=(await readFile(new URL('studio/styles.mjs',root),'utf8')).replace("'/studio/styles-data.mjs'",JSON.stringify(pathToFileURL(new URL('studio/styles-data.mjs',root).pathname).href));
+const src=(await readFile(new URL('studio/styles.mjs',root),'utf8')).replace("'/studio/styles-data.mjs'",JSON.stringify(pathToFileURL(new URL('studio/styles-data.mjs',root).pathname).href)).replace("'/studio/styles-preview.mjs'",JSON.stringify(pathToFileURL(new URL('studio/styles-preview.mjs',root).pathname).href));
 const dir=await mkdtemp(join(tmpdir(),'styles-'));await writeFile(join(dir,'s.mjs'),src);
 const {cssVariables,aiPrompt,readableOn}=await import(pathToFileURL(join(dir,'s.mjs')).href);
 assert.equal(readableOn('#FFFFFF'),'#111111');assert.equal(readableOn('#000000'),'#FFFFFF');
@@ -33,4 +33,13 @@ assert.match(prompt,/#5865F2/);assert.match(prompt,/do not use Discord's name, l
 assert.ok(!/merchandise|look and feel/.test(prompt),'logo and usage rules are not pushed into style prompts');
 assert.match(aiPrompt(STYLES.find(r=>r.id==='vercel')),/sentence case/,'documented rules reach the prompt');
 const gl=STYLES.find(r=>r.id==='gitlab');assert.match(cssVariables(gl),/--gitlab-space-8: 8px;/);assert.match(cssVariables(gl),/--gitlab-radius-md-default: 4px;/);assert.match(aiPrompt(gl),/Spacing scale: 0px, 1px/);
+const pv=await import('../dist/studio/styles-preview.mjs');
+{const gl=STYLES.find(r=>r.id==='gitlab'),m=pv.metrics(gl);assert.ok(m.spacing.length>5&&m.radius!=null,'metrics read real tokens');
+const html=pv.mock(gl);assert.match(html,/font-family:/);assert.match(html,/border-radius:\d+px/);
+assert.notEqual(pv.mock(gl).replace(/#[0-9A-F]{6}/gi,''),pv.mock(STYLES.find(r=>r.id==='discord')).replace(/#[0-9A-F]{6}/gi,''),'previews differ by more than colour');
+const poppins=STYLES.find(r=>r.fonts[0]?.name==='Poppins');assert.ok(pv.fontPlan(poppins).real,'free Google fonts are shown as the real typeface');
+const lic=STYLES.find(r=>r.fonts[0]?.name==='Gotham');assert.ok(lic&&!pv.fontPlan(lic).real&&/stands in/.test(pv.fontPlan(lic).label),'licensed fonts are labelled as stand-ins');
+const none=STYLES.find(r=>!r.tokens);assert.match(pv.practice(none),/No spacing scale recorded/,'missing data is stated, not invented');
+assert.match(pv.googleFontsHref(STYLES),/^https:\/\/fonts\.googleapis\.com\/css2\?family=/);
+for(const r of STYLES){assert.ok(!/NaN|undefined|null/.test(pv.mock(r)+pv.practice(r)),'no bad values in preview for '+r.id)}}
 console.log('PASS: Styles library has 105 sourced records, safe hex values, search fields, CSS variables and AI prompts.');
