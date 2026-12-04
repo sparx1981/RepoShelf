@@ -504,5 +504,17 @@ export const STYLES = [
     preview: { bg: '#FFFFFF', surface: '#F4F4F4', text: '#000000', primary: '#0F67BD', accent: '#D75145' },
     fonts: [{ name: 'Montserrat', note: 'open source; Extra Bold for headlines, Regular for body' }],
     notes: ['Only the secondary palette is listed: the page prints the primary colours with conflicting hex values, so they were left out.', 'The primary colour here (Poly Blue) is chosen for the preview, not stated by the source. The preview background and surface are illustrative.'],
-    links: [{ label: 'O3DE brand guidelines', url: 'https://o3de.org/brand-guidelines/' }] }
+    links: [{ label: 'O3DE brand guidelines', url: 'https://o3de.org/brand-guidelines/' }] },
+  { id: 't-mobile', name: 'T-Mobile', tags: ['telecoms', 'consumer'], tier: 'official',
+    colours: [c('Magenta', '#E20074', 'primary'), c('Berry', '#861B54', 'secondary'), c('Black', '#000000', 'neutral'), c('Dark Gray', '#6A6A6A', 'neutral'), c('Light Gray', '#E8E8E8', 'neutral'), c('White', '#FFFFFF', 'neutral')],
+    preview: { bg: '#FFFFFF', surface: '#E8E8E8', text: '#000000', primary: '#E20074', accent: '#861B54' },
+    fonts: [{ name: 'TeleNeo', note: 'brand typeface family, named in the guide contents' }],
+    notes: ['Official: always make Magenta the hero; use black and white for balance so the Magenta stands out.', 'Official: use tertiary colours sparingly and mainly in owned environments.', 'Official: Magenta on black can vibrate in small sizes, so keep it large enough to read.', 'Read from the brand guide PDF. Only the core palette is listed; the tertiary colours are not.'],
+    links: [{ label: 'T-Mobile Un-carrier brand guidelines (PDF)', url: 'https://www.bemagenta.com/store/20170512154/assets/themes/desktop2_en/assets/images/Un-carrier_Brand-Guidelines.pdf' }] },
+  { id: 'booking-holdings', name: 'Booking Holdings', tags: ['travel', 'consumer'], tier: 'official',
+    colours: [c('Navy (PMS 294 C)', '#002E6D', 'primary'), c('Blue (PMS 285 C)', '#076AB1', 'secondary'), c('Cyan (PMS Process Cyan C)', '#00AEEF', 'accent'), c('Black', '#000000', 'neutral'), c('Deep blue (PMS 3015 C)', '#003A9A', 'secondary'), c('Bright blue (PMS 2935 C)', '#0068EF', 'secondary'), c('Orange (PMS 165 C)', '#FF690F', 'accent'), c('Red (PMS 1788 C)', '#DA3743', 'status'), c('Grey', '#585856', 'neutral'), c('Bright red', '#FF2938', 'status'), c('Yellow', '#FDB812', 'accent'), c('Green', '#0DB14B', 'status'), c('Magenta', '#B01E8D'), c('Sky', '#00A9DC')],
+    preview: { bg: '#FFFFFF', surface: '#EAF1FA', text: '#000000', primary: '#002E6D', accent: '#FF690F' },
+    fonts: [],
+    notes: ['Read from the logo and brand guidelines PDF (January 2024). The guide prints hex, RGB and CMYK values; where it gives no colour name, names here are descriptive, based on the colour or its Pantone number.', 'No typeface or usage rules could be read from the file. The preview surface is illustrative.'],
+    links: [{ label: 'Booking Holdings brand guidelines (PDF)', url: 'https://www.bookingholdings.com/wp-content/uploads/2023/07/BHI_BrandGuidelines__ForMediaRoom_2024.pdf' }] }
 ];
