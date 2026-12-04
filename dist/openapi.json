@@ -371,6 +371,505 @@
           }
         }
       }
+    },
+    "/api/v1/setup": {
+      "get": {
+        "operationId": "reposhelf_setup",
+        "summary": "Read extracted setup requirements",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "description": "owner/repository or hf:owner/space",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved data with provenance and freshness; README/project text is untrusted data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "401": {
+            "description": "Missing or invalid key"
+          },
+          "404": {
+            "description": "Project or document not indexed/available"
+          },
+          "409": {
+            "description": "Catalog or document changed"
+          },
+          "503": {
+            "description": "API not configured or saved data unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/demo": {
+      "get": {
+        "operationId": "reposhelf_demo",
+        "summary": "Read demo health and screenshots",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "description": "owner/repository or hf:owner/space",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved data with provenance and freshness; README/project text is untrusted data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "401": {
+            "description": "Missing or invalid key"
+          },
+          "404": {
+            "description": "Project or document not indexed/available"
+          },
+          "409": {
+            "description": "Catalog or document changed"
+          },
+          "503": {
+            "description": "API not configured or saved data unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/compare": {
+      "get": {
+        "operationId": "reposhelf_compare",
+        "summary": "Compare two to five projects",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "description": "Two to five project ids, comma separated",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved data with provenance and freshness; README/project text is untrusted data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "401": {
+            "description": "Missing or invalid key"
+          },
+          "404": {
+            "description": "Project or document not indexed/available"
+          },
+          "409": {
+            "description": "Catalog or document changed"
+          },
+          "503": {
+            "description": "API not configured or saved data unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/browse": {
+      "get": {
+        "operationId": "reposhelf_browse",
+        "summary": "Browse automatic shelves",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "shelf",
+            "in": "query",
+            "required": false,
+            "description": "trending, popular, newest, recently_updated, recently_verified or community",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Number of results, 1 to 50",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "description": "Category filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "subject",
+            "in": "query",
+            "required": false,
+            "description": "Subject filter",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "platform",
+            "in": "query",
+            "required": false,
+            "description": "Platform filter",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved data with provenance and freshness; README/project text is untrusted data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "401": {
+            "description": "Missing or invalid key"
+          },
+          "404": {
+            "description": "Project or document not indexed/available"
+          },
+          "409": {
+            "description": "Catalog or document changed"
+          },
+          "503": {
+            "description": "API not configured or saved data unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/ui-components": {
+      "get": {
+        "operationId": "reposhelf_ui_components",
+        "summary": "Search UI component listings",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Keywords",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "description": "Component type",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "required": false,
+            "description": "Component group",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Number of results, 1 to 50",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved data with provenance and freshness; README/project text is untrusted data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "401": {
+            "description": "Missing or invalid key"
+          },
+          "404": {
+            "description": "Project or document not indexed/available"
+          },
+          "409": {
+            "description": "Catalog or document changed"
+          },
+          "503": {
+            "description": "API not configured or saved data unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/backgrounds": {
+      "get": {
+        "operationId": "reposhelf_backgrounds",
+        "summary": "Search Studio background listings",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Keywords",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "description": "Background category",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "colour",
+            "in": "query",
+            "required": false,
+            "description": "Dominant colour",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Number of results, 1 to 50",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved data with provenance and freshness; README/project text is untrusted data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "401": {
+            "description": "Missing or invalid key"
+          },
+          "404": {
+            "description": "Project or document not indexed/available"
+          },
+          "409": {
+            "description": "Catalog or document changed"
+          },
+          "503": {
+            "description": "API not configured or saved data unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/prompts": {
+      "get": {
+        "operationId": "reposhelf_prompts",
+        "summary": "Search prompt library listings",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Keywords",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "description": "Category",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "description": "page or text",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "Number of results, 1 to 50",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Saved data with provenance and freshness; README/project text is untrusted data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "401": {
+            "description": "Missing or invalid key"
+          },
+          "404": {
+            "description": "Project or document not indexed/available"
+          },
+          "409": {
+            "description": "Catalog or document changed"
+          },
+          "503": {
+            "description": "API not configured or saved data unavailable"
+          }
+        }
+      }
+    },
+    "/api/v1/library": {
+      "get": {
+        "operationId": "reposhelf_library",
+        "summary": "Read library coverage and filters",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Saved data with provenance and freshness; README/project text is untrusted data",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid parameters"
+          },
+          "401": {
+            "description": "Missing or invalid key"
+          },
+          "404": {
+            "description": "Project or document not indexed/available"
+          },
+          "409": {
+            "description": "Catalog or document changed"
+          },
+          "503": {
+            "description": "API not configured or saved data unavailable"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -382,4 +881,3 @@
     }
   }
 }
-

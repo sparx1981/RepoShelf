@@ -10,21 +10,21 @@ Public search engines and agents can read `/llms.txt`, `/agent-guide.html.md`, `
 
 The hosted MCP connector is a **members-only** feature. A signed-in member opens **Connect your AI assistant → Your connector keys** and creates a personal key (`rsk_` plus 43 characters, shown once, up to five active keys, revocable any time). The key goes into the assistant as an `Authorization: Bearer rsk_…` header:
 
-- Claude: **Settings → Connectors → Add custom connector**, paste the address, then under advanced settings add a request header `Authorization` with value `Bearer rsk_…`.
+- Claude (claude.ai and desktop): **Settings → Connectors → Add custom connector**, paste the address, then add a request header `Authorization` with value `Bearer rsk_…`. **Unverified:** we have not confirmed that every Claude plan or version offers custom request headers for connectors. If it does not, use Claude Code or Codex until the OAuth connector (see `docs/MCP_OAUTH_PLAN.md`) ships.
 - Claude Code: `claude mcp add --transport http reposhelf <address> --header "Authorization: Bearer rsk_…"`.
-- Codex: set `bearer_token_env_var = "REPOSHELF_KEY"` under `[mcp_servers.reposhelf]` in `~/.codex/config.toml` and export the key in that variable.
+- Codex: set `bearer_token_env_var = "REPOSHELF_KEY"` under `[mcp_servers.reposhelf]` in `~/.codex/config.toml` and export your personal key in that variable. (Use `REPOSHELF_KEY` for a member key. `REPOSHELF_API_KEY` is the operator key's name.)
 
 `/connect.html` (linked from the account menu) shows these steps with the site's own address. Anonymous calls receive HTTP 401. The operator key (`REPOSHELF_API_KEY`) is also accepted, so the operator can test without creating a member key.
 
 Apply `supabase/migrations/202610060020_mcp_keys.sql` in the Supabase SQL editor before enabling keys. Only a SHA-256 hash of each key is stored, plus its first eight characters, label and dates. Keys are verified server-side with a short cache (60 seconds for valid keys, 10 seconds for unknown ones), so a revoked key stops working within a minute on every server. Repeated invalid keys from one address are limited to 30 a minute. Merging two accounts moves their keys to the surviving account.
 
-The endpoint serves nine catalogue tools, two board tools and four prompts (see below), all read-only, accepts one JSON-RPC message per request (batches are refused with `-32600`, so the limit below counts every call), refuses browser requests from other sites, and limits each member to 120 requests per minute. Apply `supabase/migrations/202610060017_mcp_gate.sql` to share that limit across servers and to count tool use (shown in Administration → Analytics → AI connector usage); without it the limit is kept in memory per server instance. The migration stores only a salted hash of the member for one-minute windows, purged opportunistically after 15 minutes, and daily totals per tool with no member, query or project data.
+The endpoint serves nine catalogue tools, four library tools, two board tools and four prompts (see below), all read-only, accepts one JSON-RPC message per request (batches are refused with `-32600`, so the limit below counts every call), refuses browser requests from other sites, and limits each member to 120 requests per minute. Apply `supabase/migrations/202610060017_mcp_gate.sql` to share that limit across servers and to count tool use (shown in Administration → Analytics → AI connector usage); without it the limit is kept in memory per server instance. The migration stores only a salted hash of the member for one-minute windows, purged opportunistically after 15 minutes, and daily totals per tool with no member, query or project data.
 
 The local connector (`node scripts/mcp-server.mjs` from a clone of the repository) remains available for offline use against a downloaded snapshot. It is not part of the member setup page.
 
 ## Private hosted access
 
-The API is disabled until `REPOSHELF_API_KEY` is configured in **Vercel → RepoShelf → Settings → Environment Variables**, for Production (and Preview if desired). Use at least 32 random characters, keep it secret, and redeploy. Generate a key locally with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Do not commit it, paste it into a URL, or put it in frontend code. The same key is used by your own clients through `Authorization: Bearer …`.
+The operator REST API (`/api/v1/*`) is disabled until `REPOSHELF_API_KEY` is configured in **Vercel → RepoShelf → Settings → Environment Variables**, for Production (and Preview if desired). Use at least 32 random characters, keep it secret, and redeploy. Generate a key locally with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. Do not commit it, paste it into a URL, or put it in frontend code. The same key is used by your own clients through `Authorization: Bearer …`.
 
 Changing the operator key and redeploying revokes the old operator key. The operator REST API uses this configured key; the hosted MCP endpoint additionally accepts member connector keys with the limits described above. Both interfaces are read-only and do not provide OAuth-only connector authentication. REST responses use private/no-store caching and reject cross-origin browser requests. Authentication protects `/api/v1/*` and `/api/mcp` (the latter also accepts member keys); it does not change the visibility of the existing storefront, GitHub repository, or its public catalog assets. Do not store private upstream repositories or secrets in the catalog.
 
@@ -34,13 +34,21 @@ Base: `https://www.reposhelf.co.uk/api/v1`. The OpenAPI schema is at `/openapi.j
 
 | Endpoint | Query parameters | Result |
 | --- | --- | --- |
-| `GET /search` | `q`, `category`, `technology`, `source`, `license`, `demos`, `sort`, `limit`, `cursor` | Compact project results and pagination |
+| `GET /search` | `q`, `category`, `technology`, `source`, `license`, `subject`, `platform`, `demos`, `sort`, `limit`, `cursor` | Compact project results and pagination |
 | `GET /project` | `id` | Descriptions, author requirements, licence guide, dates, demo health, releases, screenshots, discussions, available documents |
 | `GET /document` | `id`, `name`, `offset`, `limit`, `expectedHash` | Exact saved document text in chunks |
 | `GET /related` | `id`, `limit`, `demos` | Projects sharing category, technology, or language |
 | `GET /catalog` | None | Coverage, indexing readiness, source status, dates, available filters |
+| `GET /setup` | `id` | Extracted runtimes, install and run commands, environment variables, ports and services |
+| `GET /demo` | `id` | Demo address, last verification, failure reason, screenshots |
+| `GET /compare` | `ids` (2 to 5, comma separated) | Side-by-side licence, demo, popularity and setup |
+| `GET /browse` | `shelf`, `limit`, `category`, `subject`, `platform` | Automatic shelves: trending, popular, newest, recently updated, recently verified, community |
+| `GET /ui-components` | `q`, `category`, `group`, `limit` | UI component listings (no code) |
+| `GET /backgrounds` | `q`, `category`, `colour`, `limit` | Studio background listings |
+| `GET /prompts` | `q`, `category`, `kind`, `limit` | Prompt library listings (no prompt text) |
+| `GET /library` | None | What each library holds and its filters |
 
-IDs are `owner/repository` or `hf:owner/space`. `source` is `all`, `github`, or `huggingface`. Search defaults to `demos=true`, and limits pages to 50 results. This is a response-size limit, not a total catalog ceiling. Sort supports `relevance`, `popular`, `newest`, `updated`, `community`, and `trending`. Search is keyword-based over metadata, author overviews, and up to 600 indexed README terms, not semantic AI search. A cursor binds to its query and catalog version; HTTP 409 means restart the search after the catalog changes.
+IDs are `owner/repository` or `hf:owner/space`. `source` is `all`, `github`, or `huggingface`. Search defaults to `demos=true`, and limits pages to 50 results. This is a response-size limit, not a total catalog ceiling. Sort supports `relevance`, `popular`, `newest`, `updated`, `community`, `trending` and `verified` (demo checked most recently). Search is keyword-based over metadata, author overviews, and up to 600 indexed README terms, not semantic AI search. A cursor binds to its query and catalog version; HTTP 409 means restart the search after the catalog changes.
 
 ```sh
 # REPOSHELF_API_KEY should already be set securely in your shell environment.
@@ -58,8 +66,10 @@ For Codex, put this in its MCP configuration and supply the key in the environme
 ```toml
 [mcp_servers.reposhelf]
 url = "https://www.reposhelf.co.uk/api/mcp"
-bearer_token_env_var = "REPOSHELF_API_KEY"
+bearer_token_env_var = "REPOSHELF_KEY"
 ```
+
+Use a personal member key from the Connect page. The operator key (`REPOSHELF_API_KEY`) also works, but it has no boards and is meant for testing.
 
 The official MCP SDK serves current and older protocol clients. No session state is kept and nothing in your collection or boards is written by these tools.
 
@@ -77,6 +87,10 @@ The official MCP SDK serves current and older protocol clients. No session state
 | `read_project_document` | Chunked saved README, licence and manifests with revision hashes. |
 | `get_catalog_info` | Coverage, freshness, categories, subjects, platforms and technologies. |
 
+| `search_ui_components` | Search the UI component library by keyword, component type or group. Listing details and preview links only; component code stays behind sign-in on the website. |
+| `search_backgrounds` | Search Studio backgrounds by keyword, category or colour. |
+| `search_prompt_library` | Search the prompt library by keyword, category or kind. Prompt text is never returned. |
+| `get_library_info` | Totals and the groups, categories and colours each library can be filtered by. |
 | `list_boards` | The member's boards: name, description, item count. Member key only. |
 | `get_board` | One board by name or id: its description and a summary of each item (licence, demo health, popularity, requirements, extracted setup), in pages of up to 25 with `nextOffset`. Member key only. |
 
@@ -121,7 +135,7 @@ command = "node"
 args = ["/absolute/path/RepoShelf/scripts/mcp-server.mjs"]
 ```
 
-Local mode reads the catalog and document snapshots in that checkout, without a remote API key. Run `git pull` to update that local copy. To always use the deployed catalog through a stdio-only client, add `--remote`, `https://www.reposhelf.co.uk` to the arguments and supply `REPOSHELF_API_KEY` in the client environment. Keep the key in a secure client/environment configuration; do not put it in arguments. The bridge refuses cross-origin redirects so the key cannot follow a redirected endpoint.
+Local mode reads the catalog, document and library snapshots in that checkout, without a remote API key. Run `git pull` to update that local copy. The local prompt library listing needs the website's storage, so `search_prompt_library` reports it is unavailable in local mode. To always use the deployed catalog and libraries through a stdio-only client, add `--remote`, `https://www.reposhelf.co.uk` to the arguments and supply `REPOSHELF_API_KEY` in the client environment. Keep the key in a secure client/environment configuration; do not put it in arguments. The bridge refuses cross-origin redirects so the key cannot follow a redirected endpoint.
 
 ## Tools and recommended agent flow
 
