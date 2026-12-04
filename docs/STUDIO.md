@@ -103,3 +103,10 @@ Typography text effects add Decrypt, Typewriter, Focus pull, Glitch and Pressure
 
 ### Game Dev
 The **Game Dev** tab (`#gamedev`) has two sub-tabs. **Terms** lists 34 game development terms in four groups (3D & rendering, Game feel, Systems, Performance). Each card has a plain-language explanation, a prompt that can be copied into an AI coding assistant and a small canvas demo, all written for Studio in `dist/studio/gamedev.mjs`. Demos only animate while the tab is open and the card is on screen, and hold still under reduced motion. **Sound** is a "Coming soon" placeholder. `tests/studio-gamedev.mjs` covers the tab, term count and demos.
+
+### Styles
+The **Styles** tab (`#styles`) is a searchable library of brand colour and type records. Data lives in `dist/studio/styles-data.mjs`; `dist/studio/styles.mjs` renders it. Each record has a colour palette with hex codes and roles, any typefaces the sources stated, rules and notes, source links and a CSS-only mock-up preview. Opening a record shows every colour (click to copy), and offers **Copy CSS variables** and **Copy AI prompt**.
+
+- **Source tiers:** `official` records take their colours from the company's own guidelines or design-system pages (Discord, GitHub Primer, IBM Carbon, Vercel). `compiled` records take them from palette collections (Mobbin, Brand Palettes), which sometimes disagree; the other value is kept in the record's `alt` note.
+- **Nothing is invented:** a field a source did not state is left out, and the record says so. No logos are stored or shown, and prompts tell the AI tool not to use the brand's name or marks.
+- **Adding a batch:** append records to `STYLES`, keep hex values as `#RRGGBB`, give every record at least one https source link, and update the count in `tests/studio-styles.mjs`. Checked 4 December 2026.
