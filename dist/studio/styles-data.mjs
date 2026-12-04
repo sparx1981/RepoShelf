@@ -656,7 +656,6 @@ export const STYLES = [
     preview: { bg: '#FFFFFF', surface: '#E8F3E6', text: '#00402E', primary: '#248821', accent: '#0089C4' },
     fonts: [{ name: 'VIC', note: 'Victorian Government typeface, downloadable from the guide' }],
     notes: ['Read from the brand guidelines PDF. Green is PMS 362C, dark green PMS 350C, blue PMS 7460C.', 'Official: do not adjust, recolour, tint or reinterpret brand colours, and do not place the logo on colours that reduce visibility. The guide lists a darker green for AA compliance on the Parks Victoria website only.', 'The preview surface is illustrative.'],
-<<<<<<< HEAD
     links: [{ label: 'Parks Victoria brand guidelines (PDF)', url: 'https://www.parks.vic.gov.au/-/media/project/pv/main/parks/documents/about-us/brand/brand-guidelines.pdf' }] },
   { id: 'umich', name: 'University of Michigan', tags: ['university', 'education'], tier: 'official',
     colours: [c('Maize', '#FFCB05', 'primary'), c('Blue', '#00274C', 'primary'), c('Tappan Red', '#9A3324', 'secondary'), c('Ross Orange', '#D86018', 'secondary'), c('Wave Field Green', '#A5A508', 'secondary'), c('Rackham Roof Green', '#75988D', 'secondary'), c('Taubman Teal', '#00B2A9', 'secondary'), c('Arboretum Blue', '#2F65A7', 'secondary'), c('A2 Amethyst', '#702082', 'secondary'), c('Matthaei Violet', '#575294', 'secondary'), c('UMMA Tan', '#CFC096', 'neutral'), c('Burton Tower Beige', '#9B9A6D', 'neutral'), c('Angell Hall Ash', '#989C97', 'neutral'), c('Law Quad Stone', '#80764B', 'neutral'), c('Puma Black', '#131516', 'neutral')],
@@ -664,7 +663,4 @@ export const STYLES = [
     fonts: [{ name: 'Montserrat', note: 'recommended general-use typeface, free on Google Fonts' }, { name: 'Merriweather', note: 'recommended serif' }, { name: 'Atkinson Hyperlegible', note: 'recommended for accessibility' }],
     notes: ['Read from the February 2025 U-M style guide PDF, which prints each colour name, Pantone and hex, with suggested text colours.', 'The guide says the university has no campus-wide licensed fonts, so it recommends free Google Fonts instead.', 'The preview surface is illustrative.'],
     links: [{ label: 'U-M style guide, February 2025 (PDF)', url: 'https://brand.umich.edu/wp-content/uploads/2025/02/250027-U-M-Style-Guide-February2025.pdf' }] }
-=======
-    links: [{ label: 'Parks Victoria brand guidelines (PDF)', url: 'https://www.parks.vic.gov.au/-/media/project/pv/main/parks/documents/about-us/brand/brand-guidelines.pdf' }] }
->>>>>>> origin/main
 ];
