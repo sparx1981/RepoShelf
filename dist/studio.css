@@ -40,3 +40,16 @@
 .mlab-bars i{position:relative}
 .mlab-timeline input{width:100%}
 .mlab-panel textarea{width:100%;font:12px ui-monospace,monospace;background:var(--surface-recessed);color:var(--text-secondary);border:1px solid var(--line);border-radius:8px;padding:8px}
+.gamedev-main h2{margin:0 0 8px}.gamedev-main>p{max-width:64ch;color:var(--text-secondary)}
+.gamedev-subtabs{display:flex;gap:6px;margin:20px 0 24px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.gamedev-subtabs button{background:transparent;border:0;border-radius:6px;padding:10px 16px;min-height:44px;color:var(--text-secondary);cursor:pointer}
+.gamedev-subtabs button[aria-selected=true]{background:var(--lime);color:var(--on-accent);font-weight:700}
+.gamedev-group{margin-bottom:36px}.gamedev-group h3{margin:0 0 14px}
+.gamedev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.gamedev-card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:6px}
+.gamedev-card h4{margin:0;font-size:18px}.gamedev-card p{margin:0;color:var(--text-secondary);font-size:14px;line-height:1.5}
+.gamedev-demo{background:var(--surface-recessed);border-radius:8px;overflow:hidden;margin-bottom:8px}.gamedev-demo canvas{display:block;width:100%;height:auto;aspect-ratio:240/110}
+.gamedev-card p.gamedev-num{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.08em}.gamedev-card p.gamedev-tag{color:var(--lime);font-weight:600}
+.gamedev-prompt{margin-top:auto;padding-top:8px}.gamedev-prompt-bar{display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
+.gamedev-prompt code{display:block;font-size:12.5px;line-height:1.5;color:var(--text);background:var(--surface-recessed);border:1px solid var(--line);border-radius:8px;padding:10px 12px;white-space:normal}
+#gamedev-sound{padding:40px 0}#gamedev-sound h3{margin:0 0 6px}
