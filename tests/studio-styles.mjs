@@ -7,7 +7,7 @@ assert.match(html,/id="studio-tab-styles"[^>]*aria-controls="studio-styles"[^>]*
 for(const id of ['styles-search','styles-tier','styles-tag','styles-count','styles-grid','styles-dialog','styles-detail'])assert.ok(html.includes(`id="${id}"`),'missing '+id);
 assert.match(js,/'styles'/,'router knows the styles tab');
 const {STYLES,STYLE_SOURCES}=await import('../dist/studio/styles-data.mjs');
-assert.equal(STYLES.length,101,'25 brand records plus 38 design systems and guides');
+assert.equal(STYLES.length,105,'25 brand records plus 38 design systems and guides');
 assert.equal(new Set(STYLES.map(r=>r.id)).size,STYLES.length,'unique ids');
 const hex=/^#[0-9A-F]{6}$/i;
 for(const r of STYLES){
@@ -33,4 +33,4 @@ assert.match(prompt,/#5865F2/);assert.match(prompt,/do not use Discord's name, l
 assert.ok(!/merchandise|look and feel/.test(prompt),'logo and usage rules are not pushed into style prompts');
 assert.match(aiPrompt(STYLES.find(r=>r.id==='vercel')),/sentence case/,'documented rules reach the prompt');
 const gl=STYLES.find(r=>r.id==='gitlab');assert.match(cssVariables(gl),/--gitlab-space-8: 8px;/);assert.match(cssVariables(gl),/--gitlab-radius-md-default: 4px;/);assert.match(aiPrompt(gl),/Spacing scale: 0px, 1px/);
-console.log('PASS: Styles library has 101 sourced records, safe hex values, search fields, CSS variables and AI prompts.');
+console.log('PASS: Styles library has 105 sourced records, safe hex values, search fields, CSS variables and AI prompts.');
