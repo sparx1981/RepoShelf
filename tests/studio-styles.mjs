@@ -52,6 +52,8 @@ for (const [id, me] of Object.entries(MEASURED)) {
   for (const [k, h] of Object.entries(me.text || {})) assert.ok(hexOk(h), id + ' text colour ' + k);
   if (me.layout) { for (const k of ['contentWidth', 'sectionPadding']) if (me.layout[k]) assert.ok(me.layout[k] > 0 && me.layout[k] < 3000, id + ' ' + k); if (me.layout.grid) assert.ok(me.layout.grid.columns >= 2) }
   for (const k of ['body', 'heading']) { const f = me.match?.[k]; if (f?.family) assert.ok(FREE_MATCHES.has(f.family), id + ' match is a verified free Google Font: ' + f.family); else if (f) assert.ok(['sans', 'serif', 'mono'].includes(f.system), id + ' system match') }
+  if (me.field) { assert.ok(me.field.height >= 28 && me.field.height <= 90 && me.field.radius >= 0, id + ' field size'); assert.ok(hexOk(me.field.bg) && hexOk(me.field.text), id + ' field colours'); if (me.field.border) assert.ok(hexOk(me.field.border.colour), id + ' field border'); if (me.field.focus) { assert.ok(['outline', 'glow', 'border'].includes(me.field.focus.kind)); assert.ok(hexOk(me.field.focus.colour), id + ' focus colour') } }
+  if (me.dark) { for (const [k, v] of Object.entries(me.dark)) assert.ok(hexOk(v), id + ' dark ' + k); assert.ok(me.dark.pageBg, id + ' dark page colour') }
   assert.ok(me.fonts?.body || me.fonts?.heading, id + ' records the fonts it measured');
   const html = pv.mock(r); assert.doesNotMatch(html, /NaN|undefined|null/, id + ' mock');
   if (me.header?.bg) assert.ok(html.includes(me.header.bg), id + ' mock uses the measured header colour');

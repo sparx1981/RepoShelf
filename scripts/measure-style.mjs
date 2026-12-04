@@ -96,6 +96,12 @@ function measure() {
   const cardBorder = cards.length >= 2 ? (() => { const w = mode(cards.map(x => x.s.borderTopWidth)); return w && w !== '0px' ? { width: px(w), colour: mode(cards.map(x => hex(parse(x.s.borderTopColor) || { r: 0, g: 0, b: 0 }))) } : null })() : null;
   const btnShadow = ranked[0] ? (ranked[0].b.s.boxShadow === 'none' ? null : ranked[0].b.s.boxShadow.slice(0, 100)) : null;
 
+  // Form fields: the first visible text-like input (or textarea/select) of a usable size.
+  const fieldEl = [...document.querySelectorAll('input, textarea, select')].filter(e => visible(e) && !['hidden', 'checkbox', 'radio', 'submit', 'button', 'file', 'range', 'color', 'image', 'reset'].includes((e.type || '').toLowerCase()) && e.getBoundingClientRect().width >= 110 && e.getBoundingClientRect().height >= 26 && e.getBoundingClientRect().height <= 90)[0] || null;
+  let field = null;
+  if (fieldEl) { fieldEl.setAttribute('data-ms-field', '1'); const fs = getComputedStyle(fieldEl), ph = getComputedStyle(fieldEl, '::placeholder'), fr = fieldEl.getBoundingClientRect();
+    field = { height: Math.round(fr.height), radius: px(fs.borderTopLeftRadius) ?? 0, borderWidth: px(fs.borderTopWidth) ?? 0, borderColour: fs.borderTopStyle !== 'none' && fs.borderTopWidth !== '0px' ? hex(parse(fs.borderTopColor) || { r: 0, g: 0, b: 0 }) : null, background: bgOf(fieldEl), text: fg(fieldEl), placeholder: fieldEl.placeholder ? (parse(ph.color) ? hex(parse(ph.color)) : null) : null, fontSize: px(fs.fontSize), kind: (fieldEl.tagName + ':' + (fieldEl.type || '')).toLowerCase() } }
+
   // Colour usage by meaning, from custom properties and status-looking elements.
   const usage = [];
   const MEANING = [['confirm', /success|positive|confirm|valid|ok\b|green/i], ['danger', /danger|error|negative|destructive|cancel|critical|invalid|red\b/i], ['warning', /warn|caution|attention|amber|yellow/i], ['info', /\binfo\b|informational|notice/i]];
@@ -103,7 +109,7 @@ function measure() {
     if (!visible(el)) continue; const cls = `${el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className} ${el.getAttribute('role') || ''}`;
     for (const [role, re] of MEANING) if (re.test(cls)) { const bg = bgOf(el); usage.push({ role, background: bg, text: fg(el), via: 'element', hint: String(cls).slice(0, 50) }) }
   }
-  return { viewport: { w: innerWidth, h: innerHeight }, pageBackground: pageBg, textColours, layout, motion, cardBorder, buttonShadow: btnShadow, linkIndex: lk ? linkEls.indexOf(lk) : -1, header, footer, fonts, primaryButton: primary, secondaryButton: secondary, card, linkColour, usage: usage.slice(0, 6) };
+  return { viewport: { w: innerWidth, h: innerHeight }, pageBackground: pageBg, textColours, layout, motion, field, cardBorder, buttonShadow: btnShadow, linkIndex: lk ? linkEls.indexOf(lk) : -1, header, footer, fonts, primaryButton: primary, secondaryButton: secondary, card, linkColour, usage: usage.slice(0, 6) };
 }
 
 // Runs on the Node side: reads :root custom properties from the site's own stylesheets, which is where
@@ -152,8 +158,31 @@ for (const [id, url] of args) {
     const bottom = await page.evaluate(measure);
     if (shotsDir) await page.screenshot({ path: `${shotsDir}/${id}-bot.png` }).catch(() => {});
     const vars = await cssVariables(page).catch(() => ({}));
+    // Focus ring for the first form field found (top of page, else the footer scan).
+    const fld = top.field || bottom.field; let focusRing = null;
+    if (fld) {
+      await page.evaluate(() => document.querySelector('[data-ms-field]')?.scrollIntoView({ block: 'center' })).catch(() => {});
+      const snap = () => page.evaluate(() => { const e = document.querySelector('[data-ms-field]'); if (!e) return null; const s = getComputedStyle(e); return { os: s.outlineStyle, ow: s.outlineWidth, oc: s.outlineColor, bs: s.boxShadow, bc: s.borderTopColor } });
+      const a = await snap(); await page.focus('[data-ms-field]', { timeout: 2000 }).catch(() => {}); await page.waitForTimeout(350); const b = await snap();
+      const col = c => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return '#' + p.slice(0, 3).map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase() };
+      if (a && b) {
+        if (b.os !== 'none' && b.ow !== '0px' && (b.os !== a.os || b.oc !== a.oc || b.ow !== a.ow)) focusRing = { kind: 'outline', width: parseFloat(b.ow), colour: col(b.oc) };
+        else if (b.bs !== 'none' && b.bs !== a.bs) focusRing = { kind: 'glow', colour: col(b.bs), width: parseFloat((/\) (-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px (-?[\d.]+)px/.exec(b.bs) || [])[4]) || null };
+        else if (b.bc !== a.bc) focusRing = { kind: 'border', colour: col(b.bc), width: null };
+      }
+      await page.evaluate(() => document.activeElement?.blur()).catch(() => {});
+    }
+    // Dark mode: emulate prefers-color-scheme: dark and measure again.
+    let dark = null;
+    try {
+      await page.emulateMedia({ colorScheme: 'dark' }); await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(1600);
+      const dt = await page.evaluate(measure); if (shotsDir) await page.screenshot({ path: `${shotsDir}/${id}-dtop.png` }).catch(() => {});
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await page.waitForTimeout(1200);
+      const db = await page.evaluate(measure); if (shotsDir) await page.screenshot({ path: `${shotsDir}/${id}-dbot.png` }).catch(() => {});
+      dark = { pageBackground: dt.pageBackground, header: dt.header, footer: db.footer || undefined, textColours: dt.textColours, primaryButton: dt.primaryButton, field: dt.field || db.field };
+    } catch {}
     top.textColours.linkHover = hover;
-    out[id] = { url, status: res?.status(), title: await page.title(), measuredAt: new Date().toISOString().slice(0, 10), ...top, footer: bottom.footer || undefined, usage: [...top.usage, ...bottom.usage].slice(0, 8), tokensFromCss: vars };
+    out[id] = { url, status: res?.status(), title: await page.title(), measuredAt: new Date().toISOString().slice(0, 10), ...top, footer: bottom.footer || undefined, usage: [...top.usage, ...bottom.usage].slice(0, 8), tokensFromCss: vars, field: fld || undefined, focusRing, dark };
   } catch (e) { out[id] = { url, error: e.message.slice(0, 120) } }
   await page.close();
 }
