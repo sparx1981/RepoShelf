@@ -22,9 +22,9 @@ for(const r of STYLES){
 }
 assert.ok(STYLES.filter(r=>r.tier==='official').length>=70,'official-tier records exist');
 assert.ok(STYLES.filter(r=>r.tokens).length>=27,'design-system records carry tokens');
-const src=(await readFile(new URL('studio/styles.mjs',root),'utf8')).replace("'/studio/styles-data.mjs'",JSON.stringify(pathToFileURL(new URL('studio/styles-data.mjs',root).pathname).href)).replace("'/studio/styles-preview.mjs'",JSON.stringify(pathToFileURL(new URL('studio/styles-preview.mjs',root).pathname).href));
+const src=(await readFile(new URL('studio/styles.mjs',root),'utf8')).replace("'/studio/styles-data.mjs'",JSON.stringify(pathToFileURL(new URL('studio/styles-data.mjs',root).pathname).href)).replace("'/studio/styles-preview.mjs'",JSON.stringify(pathToFileURL(new URL('studio/styles-preview.mjs',root).pathname).href)).replace("'/studio/styles-measured.mjs'",JSON.stringify(pathToFileURL(new URL('studio/styles-measured.mjs',root).pathname).href));
 const dir=await mkdtemp(join(tmpdir(),'styles-'));await writeFile(join(dir,'s.mjs'),src);
-const {cssVariables,aiPrompt,readableOn}=await import(pathToFileURL(join(dir,'s.mjs')).href);
+const {cssVariables,aiPrompt,readableOn,compareTable}=await import(pathToFileURL(join(dir,'s.mjs')).href);
 assert.equal(readableOn('#FFFFFF'),'#111111');assert.equal(readableOn('#000000'),'#FFFFFF');
 const discord=STYLES.find(r=>r.id==='discord');
 assert.match(cssVariables(discord),/--discord-blurple: #5865F2;/);
@@ -62,7 +62,39 @@ for (const [id, me] of Object.entries(MEASURED)) {
   const fam = pv.fontPlan(r).family; if (fam) assert.ok(pv.googleFontsHref(STYLES).includes(fam.replace(/ /g, '+')), id + ' font is loaded');
 }
 assert.equal(pv.measuredPanel(STYLES.find(r => !MEASURED[r.id])), '', 'kits with no measurements show no panel');
-const none=STYLES.find(r=>!r.tokens);assert.match(pv.practice(none),/No spacing scale recorded/,'missing data is stated, not invented');
+const none=STYLES.find(r=>!r.tokens&&!MEASURED[r.id]);assert.match(pv.practice(none),/No spacing scale recorded/,'missing data is stated, not invented');
+// New measured fields: shape and sanity
+const hexRe = /^#[0-9A-F]{6}$/i;
+for (const [id, m] of Object.entries(MEASURED)) {
+  if (m.ladder) { assert.ok(Object.keys(m.ladder).length >= 3, id + ' ladder has 3+ levels'); for (const L of Object.values(m.ladder)) assert.ok(L.size >= 8 && L.size <= 140 && /^\d+$/.test(L.weight), id + ' ladder entry sane') }
+  if (m.spacing) assert.ok(m.spacing.values.length >= 3 && m.spacing.values.every(v => v > 0 && v < 500), id + ' spacing sane');
+  if (m.radii) assert.ok(m.radii.every(v => v > 0 && v <= 9999), id + ' radii sane');
+  if (m.buttons?.outline) assert.ok(hexRe.test(m.buttons.outline.borderColour) && hexRe.test(m.buttons.outline.text), id + ' outline button colours');
+  if (m.buttons?.disabled) assert.ok(hexRe.test(m.buttons.disabled.bg) && m.buttons.disabled.opacity > 0 && m.buttons.disabled.opacity <= 1, id + ' disabled button');
+  if (m.button?.hover) assert.ok(Object.values(m.button.hover).length >= 1, id + ' hover not empty');
+  if (m.balance) { assert.ok(m.balance.length >= 1 && m.balance.every(x => hexRe.test(x.hex) && x.pct >= 1), id + ' balance'); assert.equal(m.balance.reduce((a, x) => a + x.pct, 0), 100, id + ' balance adds up to 100') }
+}
+assert.ok(Object.values(MEASURED).filter(m => m.ladder).length >= 85, 'type ladder recorded for most kits');
+assert.ok(Object.values(MEASURED).filter(m => m.balance).length >= 90, 'colour balance recorded for most kits');
+// Contrast checks
+for (const r of STYLES) { const c = pv.contrastChecks(r); for (const x of c) assert.ok(x.ratio >= 1 && x.ratio <= 21 && ['AAA', 'AA', 'Pass', 'Large text only', 'Fail'].includes(x.level), r.id + ' contrast sane'); assert.ok(!/NaN|undefined|null/.test(pv.contrastBlock(r)), r.id + ' contrast block clean') }
+const wb = { id: 'x', name: 'X', preview: { bg: '#FFFFFF', text: '#000000', primary: '#FFFFFF' }, colours: [] };
+assert.equal(pv.contrastChecks(wb).find(x => x.label === 'Body text on page').ratio, 21, 'black on white is 21:1');
+assert.equal(pv.contrastChecks(wb).find(x => /Primary colour against/.test(x.label)).ok, false, 'white on white fails');
+// Exports use the measured data and stay safe
+for (const r of STYLES) { const css = cssVariables(r), pr = aiPrompt(r); assert.ok(!/NaN|undefined|null|<|\$\{/.test(css), 'css clean ' + r.id); assert.ok(/^:root \{[\s\S]*\}/.test(css)); assert.ok(!/NaN|undefined|null/.test(pr), 'prompt clean ' + r.id) }
+const tr = STYLES.find(r => r.id === 'trello');
+assert.match(cssVariables(tr), /-header-height: \d+px;/, 'header height exported');
+assert.match(cssVariables(tr), /-button-radius: \d+px;/, 'button radius exported');
+assert.match(aiPrompt(tr), /Measured from the live site:/, 'prompt carries measured data');
+const dk = STYLES.find(r => MEASURED[r.id]?.dark);
+assert.match(cssVariables(dk), /@media \(prefers-color-scheme: dark\)/, 'dark block exported');
+assert.ok(!/Measured from the live site/.test(aiPrompt(STYLES.find(r => !MEASURED[r.id]))), 'unmeasured kits get no measured sentence');
+// Compare
+const cmp = compareTable(['trello', 'discord', 'vercel']);
+assert.ok(cmp.includes('Trello') && cmp.includes('Discord') && cmp.includes('Vercel') && /Contrast checks/.test(cmp) && !/NaN|undefined|null/.test(cmp), 'compare table renders');
+assert.equal(compareTable(['trello']), '', 'needs two kits');
+assert.equal((compareTable(['trello', 'discord', 'vercel', 'asana']).match(/<th>/g) || []).length, 4, 'at most 3 style columns plus the blank corner');
 assert.match(pv.googleFontsHref(STYLES),/^https:\/\/fonts\.googleapis\.com\/css2\?family=/);
 for(const r of STYLES.filter(r=>r.prov)){assert.ok(Object.values(r.prov).every(p=>p.n>=1)&&r.links.length>0&&r.notes.some(n=>/third-party/i.test(n)),'third-party data is counted, linked and explained: '+r.id);assert.match(pv.practice(r),/Third-party/,'third-party badge shows: '+r.id)}
 for(const r of STYLES){assert.ok(!/NaN|undefined|null/.test(pv.mock(r)+pv.practice(r)),'no bad values in preview for '+r.id)}}

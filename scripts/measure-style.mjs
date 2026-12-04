@@ -102,6 +102,31 @@ function measure() {
   if (fieldEl) { fieldEl.setAttribute('data-ms-field', '1'); const fs = getComputedStyle(fieldEl), ph = getComputedStyle(fieldEl, '::placeholder'), fr = fieldEl.getBoundingClientRect();
     field = { height: Math.round(fr.height), radius: px(fs.borderTopLeftRadius) ?? 0, borderWidth: px(fs.borderTopWidth) ?? 0, borderColour: fs.borderTopStyle !== 'none' && fs.borderTopWidth !== '0px' ? hex(parse(fs.borderTopColor) || { r: 0, g: 0, b: 0 }) : null, background: bgOf(fieldEl), text: fg(fieldEl), placeholder: fieldEl.placeholder ? (parse(ph.color) ? hex(parse(ph.color)) : null) : null, fontSize: px(fs.fontSize), kind: (fieldEl.tagName + ':' + (fieldEl.type || '')).toLowerCase() } }
 
+  // Type ladder: the first visible element of each kind.
+  const ladder = {};
+  for (const [key, sel] of [['h1', 'h1'], ['h2', 'h2'], ['h3', 'h3'], ['h4', 'h4'], ['h5', 'h5'], ['h6', 'h6'], ['small', 'small, [class*=caption], figcaption'], ['label', 'label'], ['nav', 'nav a, header a']]) {
+    const el = [...document.querySelectorAll(sel)].find(e => visible(e) && e.textContent.trim().length > 1); if (!el) continue;
+    const s = getComputedStyle(el); ladder[key] = { size: px(s.fontSize), weight: s.fontWeight, lineHeight: s.lineHeight === 'normal' ? null : px(s.lineHeight), letterSpacing: s.letterSpacing === 'normal' ? null : px(s.letterSpacing), transform: s.textTransform !== 'none' ? s.textTransform : null, family: family(s) } }
+  if (p) { const s = getComputedStyle(p); ladder.body = { size: px(s.fontSize), weight: s.fontWeight, lineHeight: s.lineHeight === 'normal' ? null : px(s.lineHeight), letterSpacing: null, transform: null, family: family(s) } }
+
+  // Spacing and radius scales actually used: histograms over the visible elements of the page.
+  const sp = new Map(), rd = new Map(); let seen = 0;
+  for (const e of document.querySelectorAll('body *')) { if (seen > 2500) break; if (!visible(e)) continue; seen++; const s = getComputedStyle(e);
+    for (const k of ['paddingTop', 'paddingLeft', 'marginTop', 'rowGap', 'columnGap']) { const v = Math.round(parseFloat(s[k])); if (v >= 2 && v <= 160) sp.set(v, (sp.get(v) || 0) + 1) }
+    const r = parseFloat(s.borderTopLeftRadius); if (r >= 1 && e.getBoundingClientRect().width >= 16) { const v = r >= 200 ? 9999 : Math.round(r); rd.set(v, (rd.get(v) || 0) + 1) } }
+  const spVals = [...sp.entries()].filter(([, n]) => n >= 4).sort((a, b) => b[1] - a[1]).slice(0, 12).map(([v]) => v).sort((a, b) => a - b);
+  const on8 = spVals.filter(v => v % 8 === 0).length, on4 = spVals.filter(v => v % 4 === 0).length;
+  const spacingScale = spVals.length >= 3 ? { values: spVals, base: on8 >= spVals.length * .6 ? 8 : on4 >= spVals.length * .7 ? 4 : null } : null;
+  const radiiScale = [...rd.entries()].filter(([, n]) => n >= 2).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([v]) => v).sort((a, b) => a - b);
+
+  // Button variants: outline (transparent with a border) and disabled.
+  const outlineEls = [...document.querySelectorAll('button, a, [role=button]')].filter(visible).map(el => ({ el, r: el.getBoundingClientRect(), s: getComputedStyle(el) }))
+    .filter(x => x.r.height >= 28 && x.r.height <= 80 && x.r.width >= 60 && x.r.width <= 360 && (parse(x.s.backgroundColor)?.a ?? 0) < .1 && parseFloat(x.s.borderTopWidth) >= 1 && x.s.borderTopStyle !== 'none');
+  const ob = outlineEls[0] ? { borderColour: hex(parse(outlineEls[0].s.borderTopColor) || { r: 0, g: 0, b: 0 }), text: fg(outlineEls[0].el), radius: px(outlineEls[0].s.borderTopLeftRadius) ?? 0, borderWidth: px(outlineEls[0].s.borderTopWidth) } : null;
+  const disEl = [...document.querySelectorAll('button[disabled], [aria-disabled=true], input[type=submit][disabled]')].filter(visible)[0];
+  const disabled = disEl ? { background: bgOf(disEl), text: fg(disEl), opacity: +getComputedStyle(disEl).opacity } : null;
+  if (ranked[0]) ranked[0].b.el.setAttribute('data-ms-btn', '1');
+
   // Colour usage by meaning, from custom properties and status-looking elements.
   const usage = [];
   const MEANING = [['confirm', /success|positive|confirm|valid|ok\b|green/i], ['danger', /danger|error|negative|destructive|cancel|critical|invalid|red\b/i], ['warning', /warn|caution|attention|amber|yellow/i], ['info', /\binfo\b|informational|notice/i]];
@@ -109,7 +134,7 @@ function measure() {
     if (!visible(el)) continue; const cls = `${el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className} ${el.getAttribute('role') || ''}`;
     for (const [role, re] of MEANING) if (re.test(cls)) { const bg = bgOf(el); usage.push({ role, background: bg, text: fg(el), via: 'element', hint: String(cls).slice(0, 50) }) }
   }
-  return { viewport: { w: innerWidth, h: innerHeight }, pageBackground: pageBg, textColours, layout, motion, field, cardBorder, buttonShadow: btnShadow, linkIndex: lk ? linkEls.indexOf(lk) : -1, header, footer, fonts, primaryButton: primary, secondaryButton: secondary, card, linkColour, usage: usage.slice(0, 6) };
+  return { viewport: { w: innerWidth, h: innerHeight }, pageBackground: pageBg, textColours, layout, motion, field, ladder, spacingScale, radiiScale, outlineButton: ob, disabledButton: disabled, cardBorder, buttonShadow: btnShadow, linkIndex: lk ? linkEls.indexOf(lk) : -1, header, footer, fonts, primaryButton: primary, secondaryButton: secondary, card, linkColour, usage: usage.slice(0, 6) };
 }
 
 // Runs on the Node side: reads :root custom properties from the site's own stylesheets, which is where
@@ -158,6 +183,14 @@ for (const [id, url] of args) {
     const bottom = await page.evaluate(measure);
     if (shotsDir) await page.screenshot({ path: `${shotsDir}/${id}-bot.png` }).catch(() => {});
     const vars = await cssVariables(page).catch(() => ({}));
+    // Primary button hover state.
+    let btnHover = null;
+    if (top.primaryButton) {
+      await page.evaluate(() => { window.scrollTo(0, 0) }); await page.waitForTimeout(300);
+      const snapB = () => page.evaluate(() => { const e = document.querySelector('[data-ms-btn]'); if (!e) return null; const s = getComputedStyle(e); const m = c => { const x = /rgba?\(([^)]+)\)/.exec(c || ''); if (!x) return null; const p = x[1].split(/[ ,/]+/).filter(Boolean).map(Number); return '#' + p.slice(0, 3).map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase() }; return { bg: m(s.backgroundColor), fg: m(s.color), sh: s.boxShadow, tf: s.transform } });
+      const b0 = await snapB(); await page.hover('[data-ms-btn]', { timeout: 2000 }).catch(() => {}); await page.waitForTimeout(450); const b1 = await snapB(); await page.mouse.move(0, 0);
+      if (b0 && b1 && (b0.bg !== b1.bg || b0.fg !== b1.fg || b0.sh !== b1.sh || b0.tf !== b1.tf)) btnHover = { background: b1.bg !== b0.bg ? b1.bg : null, text: b1.fg !== b0.fg ? b1.fg : null, shadow: b1.sh !== b0.sh && b1.sh !== 'none', lift: b1.tf !== b0.tf && b1.tf !== 'none' };
+    }
     // Focus ring for the first form field found (top of page, else the footer scan).
     const fld = top.field || bottom.field; let focusRing = null;
     if (fld) {
@@ -182,7 +215,7 @@ for (const [id, url] of args) {
       dark = { pageBackground: dt.pageBackground, header: dt.header, footer: db.footer || undefined, textColours: dt.textColours, primaryButton: dt.primaryButton, field: dt.field || db.field };
     } catch {}
     top.textColours.linkHover = hover;
-    out[id] = { url, status: res?.status(), title: await page.title(), measuredAt: new Date().toISOString().slice(0, 10), ...top, footer: bottom.footer || undefined, usage: [...top.usage, ...bottom.usage].slice(0, 8), tokensFromCss: vars, field: fld || undefined, focusRing, dark };
+    out[id] = { url, status: res?.status(), title: await page.title(), measuredAt: new Date().toISOString().slice(0, 10), ...top, footer: bottom.footer || undefined, usage: [...top.usage, ...bottom.usage].slice(0, 8), tokensFromCss: vars, field: fld || undefined, focusRing, btnHover, dark };
   } catch (e) { out[id] = { url, error: e.message.slice(0, 120) } }
   await page.close();
 }
