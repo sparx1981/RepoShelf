@@ -40,13 +40,13 @@ function measure() {
   if (hel) { let top = hel; while (top.parentElement && top.parentElement !== document.body && Math.abs(top.parentElement.getBoundingClientRect().height - top.getBoundingClientRect().height) <= 2 && wide(top.parentElement)) top = top.parentElement;
     const r = top.getBoundingClientRect(); let sticky = false; for (let e = top; e; e = e.parentElement) { const p = getComputedStyle(e).position; if (p === 'sticky' || p === 'fixed') sticky = true }
     const s = getComputedStyle(top), pt = document.elementFromPoint(6, Math.max(2, Math.min(r.top + r.height / 2, innerHeight - 2))) || top;
-    header = { top: Math.round(r.top), height: Math.round(r.height), background: bgOf(pt), text: fg(hel.querySelector('a') || hel), sticky, border: s.borderBottomWidth !== '0px' && s.borderBottomStyle !== 'none' ? s.borderBottomColor : null } }
+    header = { pt: [6, Math.round(Math.max(2, Math.min(r.top + r.height / 2, innerHeight - 2)))], top: Math.round(r.top), height: Math.round(r.height), background: bgOf(pt), text: fg(hel.querySelector('a') || hel), sticky, border: s.borderBottomWidth !== '0px' && s.borderBottomStyle !== 'none' ? s.borderBottomColor : null } }
 
   // Footer: the last footer-like box that holds a link directory (6+ links), sampled at its left edge.
   const fcands = [...document.querySelectorAll('footer, [role=contentinfo]')].filter(e => visible(e) && linksIn(e) >= 6);
   let footer = null;
   if (fcands.length) { const el = fcands[fcands.length - 1], r = el.getBoundingClientRect(), y = Math.max(2, Math.min(innerHeight - 6, r.bottom - 6)), pt = document.elementFromPoint(6, y) || el;
-    const ls = [...el.querySelectorAll('a')].filter(visible); footer = { height: Math.round(r.height), background: bgOf(pt), text: ls.length ? fg(ls[0]) : fg(el), linkCount: ls.length } }
+    const ls = [...el.querySelectorAll('a')].filter(visible); footer = { pt: [6, Math.round(y)], height: Math.round(r.height), background: bgOf(pt), text: ls.length ? fg(ls[0]) : fg(el), linkCount: ls.length } }
 
   // Typography.
   const first = sel => [...document.querySelectorAll(sel)].find(visible);
@@ -75,6 +75,27 @@ function measure() {
   const a = first('main a, p a, a');
   const linkColour = a ? fg(a) : null;
 
+
+  // Text and link colours.
+  const heading1 = first('h1'), linkEls = [...document.querySelectorAll('main a, p a, article a')].filter(e => visible(e) && e.textContent.trim().length > 3 && !e.closest('nav, header, footer'));
+  const lk = linkEls[0] || null; if (lk) lk.setAttribute('data-ms-link', '1');
+  const textColours = { body: p ? fg(p) : null, heading: heading1 ? fg(heading1) : null, link: lk ? fg(lk) : null, linkUnderline: lk ? getComputedStyle(lk).textDecorationLine.includes('underline') : null };
+  const mutedEl = [...document.querySelectorAll('small, [class*=muted], [class*=secondary], [class*=caption], [class*=subtitle], figcaption')].filter(e => visible(e) && e.textContent.trim().length > 8)[0];
+  textColours.muted = mutedEl ? fg(mutedEl) : null;
+
+  // Layout: content width, section spacing, grid.
+  const widths = []; for (const e of document.querySelectorAll('main, main > *, main > * > *, [class*=container], [class*=wrapper], [class*=content], section > div')) { const mw = parseFloat(getComputedStyle(e).maxWidth); if (Number.isFinite(mw) && mw >= 560 && mw <= 1500) widths.push(mw) }
+  const secPads = [...document.querySelectorAll('section, main > div')].filter(visible).map(e => parseFloat(getComputedStyle(e).paddingTop)).filter(v => v >= 24 && v <= 240);
+  const grids = [...document.querySelectorAll('div, ul, section')].filter(visible).map(e => ({ s: getComputedStyle(e) })).filter(x => x.s.display === 'grid' && x.s.gridTemplateColumns.split(' ').length >= 2 && x.s.gridTemplateColumns.split(' ').length <= 6);
+  const layout = { contentWidth: widths.length ? Math.round(mode(widths.map(String)) ? parseFloat(mode(widths.map(String))) : widths[0]) : null, sectionPadding: secPads.length ? Math.round(parseFloat(mode(secPads.map(String)))) : null,
+    grid: grids.length ? { columns: grids[0].s.gridTemplateColumns.split(' ').length, gap: px(grids[0].s.columnGap) } : null };
+
+  // Shadows, borders, motion.
+  const trans = [...document.querySelectorAll('a, button')].filter(visible).slice(0, 60).map(e => getComputedStyle(e)).filter(s => parseFloat(s.transitionDuration) > 0);
+  const motion = trans.length ? { duration: Math.round(parseFloat(mode(trans.map(s => s.transitionDuration.split(',')[0]))) * 1000), easing: (mode(trans.map(s => s.transitionTimingFunction.split(/,(?![^(]*\))/)[0].trim())) || '').slice(0, 40) } : null;
+  const cardBorder = cards.length >= 2 ? (() => { const w = mode(cards.map(x => x.s.borderTopWidth)); return w && w !== '0px' ? { width: px(w), colour: mode(cards.map(x => hex(parse(x.s.borderTopColor) || { r: 0, g: 0, b: 0 }))) } : null })() : null;
+  const btnShadow = ranked[0] ? (ranked[0].b.s.boxShadow === 'none' ? null : ranked[0].b.s.boxShadow.slice(0, 100)) : null;
+
   // Colour usage by meaning, from custom properties and status-looking elements.
   const usage = [];
   const MEANING = [['confirm', /success|positive|confirm|valid|ok\b|green/i], ['danger', /danger|error|negative|destructive|cancel|critical|invalid|red\b/i], ['warning', /warn|caution|attention|amber|yellow/i], ['info', /\binfo\b|informational|notice/i]];
@@ -82,7 +103,7 @@ function measure() {
     if (!visible(el)) continue; const cls = `${el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className} ${el.getAttribute('role') || ''}`;
     for (const [role, re] of MEANING) if (re.test(cls)) { const bg = bgOf(el); usage.push({ role, background: bg, text: fg(el), via: 'element', hint: String(cls).slice(0, 50) }) }
   }
-  return { viewport: { w: innerWidth, h: innerHeight }, pageBackground: pageBg, header, footer, fonts, primaryButton: primary, secondaryButton: secondary, card, linkColour, usage: usage.slice(0, 6) };
+  return { viewport: { w: innerWidth, h: innerHeight }, pageBackground: pageBg, textColours, layout, motion, cardBorder, buttonShadow: btnShadow, linkIndex: lk ? linkEls.indexOf(lk) : -1, header, footer, fonts, primaryButton: primary, secondaryButton: secondary, card, linkColour, usage: usage.slice(0, 6) };
 }
 
 // Runs on the Node side: reads :root custom properties from the site's own stylesheets, which is where
@@ -107,8 +128,10 @@ async function cssVariables(page) {
   return { status, primary: [...found.entries()].filter(([n]) => /primary|brand|accent/.test(n) && !SKIP.test(n)).slice(0, 4).map(([name, hex]) => ({ name, hex })) };
 }
 
-const args = process.argv.slice(2).map(a => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)] });
-if (!args.length) { console.error('usage: node scripts/measure-style.mjs id=https://example.com ...'); process.exit(1) }
+const argv = process.argv.slice(2), shotsDir = (argv.find(a => a.startsWith('--shots=')) || '').slice(8);
+const args = argv.filter(a => !a.startsWith('--')).map(a => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)] });
+if (!args.length) { console.error('usage: node scripts/measure-style.mjs [--shots=dir] id=https://example.com ...'); process.exit(1) }
+const { mkdirSync } = await import('node:fs'); if (shotsDir) mkdirSync(shotsDir, { recursive: true });
 const browser = await chromium.launch();
 const out = {};
 for (const [id, url] of args) {
@@ -117,14 +140,20 @@ for (const [id, url] of args) {
     const res = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
     await page.waitForTimeout(3500);
     // Dismiss obvious cookie banners so they do not stand in for the real header or footer.
-    for (const t of ['Accept all', 'Accept All', 'Accept', 'I agree', 'Got it', 'Allow all']) { const b = page.getByRole('button', { name: t, exact: true }).first(); if (await b.count().catch(() => 0)) { await b.click({ timeout: 1500 }).catch(() => {}); break } }
+    for (const t of ['Accept all', 'Accept All', 'Accept', 'I agree', 'Got it', 'Allow all', 'OK']) { const b = page.getByRole('button', { name: t, exact: true }).first(); if (await b.count().catch(() => 0)) { await b.click({ timeout: 1500 }).catch(() => {}); break } }
     await page.waitForTimeout(500);
     const top = await page.evaluate(measure);
+    if (shotsDir) await page.screenshot({ path: `${shotsDir}/${id}-top.png` }).catch(() => {});
+    let hover = null;
+    if (top.linkIndex >= 0) { const before = top.textColours.link; await page.hover('[data-ms-link]', { timeout: 2000 }).catch(() => {}); await page.waitForTimeout(450); hover = await page.evaluate(() => { const e = document.querySelector('[data-ms-link]'); const m = /rgba?\(([^)]+)\)/.exec(getComputedStyle(e).color); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return '#' + p.slice(0, 3).map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase() }).catch(() => null); if (hover === before) hover = null }
+    await page.mouse.move(0, 0);
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
     await page.waitForTimeout(1500);
     const bottom = await page.evaluate(measure);
+    if (shotsDir) await page.screenshot({ path: `${shotsDir}/${id}-bot.png` }).catch(() => {});
     const vars = await cssVariables(page).catch(() => ({}));
-    out[id] = { url, status: res?.status(), title: await page.title(), measuredAt: new Date().toISOString().slice(0, 10), ...top, footer: bottom.footer || top.footer, usage: [...top.usage, ...bottom.usage].slice(0, 8), tokensFromCss: vars };
+    top.textColours.linkHover = hover;
+    out[id] = { url, status: res?.status(), title: await page.title(), measuredAt: new Date().toISOString().slice(0, 10), ...top, footer: bottom.footer || undefined, usage: [...top.usage, ...bottom.usage].slice(0, 8), tokensFromCss: vars };
   } catch (e) { out[id] = { url, error: e.message.slice(0, 120) } }
   await page.close();
 }
