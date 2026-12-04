@@ -1,0 +1,132 @@
+// Measures a public website's header, footer, fonts, buttons, cards and colour usage with a
+// headless browser and prints JSON. It reads computed styles only; nothing is copied from the page
+// except numbers, colours and font names. Review the output by eye before adding it to
+// dist/studio/styles-measured.mjs.
+//
+//   node scripts/measure-style.mjs <id>=<url> [<id>=<url> ...] > measured.json
+//
+// Needs Playwright (npm i -D playwright, or a global install with NODE_PATH set).
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const VIEW = { width: 1440, height: 900 };
+
+// Runs inside the page. Returns plain data only.
+function measure() {
+  const parse = c => { const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p[3] ?? 1 } };
+  const hex = c => '#' + [c.r, c.g, c.b].map(v => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase();
+  const visible = el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > 0 };
+  // Background colour as the eye sees it: walk up until something opaque is found, blending along the way.
+  function bgOf(el) {
+    let layers = [];
+    for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0) { layers.push(c); if (c.a >= 1) break } }
+    let base = { r: 255, g: 255, b: 255 };
+    for (const c of layers.reverse()) base = { r: c.r * c.a + base.r * (1 - c.a), g: c.g * c.a + base.g * (1 - c.a), b: c.b * c.a + base.b * (1 - c.a) };
+    return hex(base);
+  }
+  const fg = el => { const c = parse(getComputedStyle(el).color); return c ? hex(c) : null };
+  const px = v => { const n = parseFloat(v); return Number.isFinite(n) ? Math.round(n * 10) / 10 : null };
+  const family = s => (s.fontFamily.split(',')[0] || '').replace(/["']/g, '').trim();
+  const text = el => { const s = getComputedStyle(el); return { family: family(s), stack: s.fontFamily.slice(0, 160), size: px(s.fontSize), weight: s.fontWeight, lineHeight: s.lineHeight === 'normal' ? 'normal' : px(s.lineHeight), letterSpacing: s.letterSpacing === 'normal' ? 'normal' : px(s.letterSpacing) } };
+
+  // Header: the smallest full-width box near the top that holds real navigation (3+ links). Promo and
+  // cookie bars carry at most a link or two, so they are skipped.
+  const wide = el => { const r = el.getBoundingClientRect(); return r.width > innerWidth * .8 && r.height >= 36 && r.height <= 170 && r.top < 220 };
+  const linksIn = el => [...el.querySelectorAll('a, button')].filter(visible).length;
+  const navs = [...document.querySelectorAll('header, [role=banner], nav, div, section')].filter(e => visible(e) && wide(e) && linksIn(e) >= 3 && linksIn(e) <= 40 && e.getBoundingClientRect().top >= -2)
+    .sort((x, y) => x.getBoundingClientRect().height - y.getBoundingClientRect().height);
+  let hel = navs[0] || null, header = null;
+  if (hel) { let top = hel; while (top.parentElement && top.parentElement !== document.body && Math.abs(top.parentElement.getBoundingClientRect().height - top.getBoundingClientRect().height) <= 2 && wide(top.parentElement)) top = top.parentElement;
+    const r = top.getBoundingClientRect(); let sticky = false; for (let e = top; e; e = e.parentElement) { const p = getComputedStyle(e).position; if (p === 'sticky' || p === 'fixed') sticky = true }
+    const s = getComputedStyle(top), pt = document.elementFromPoint(6, Math.max(2, Math.min(r.top + r.height / 2, innerHeight - 2))) || top;
+    header = { top: Math.round(r.top), height: Math.round(r.height), background: bgOf(pt), text: fg(hel.querySelector('a') || hel), sticky, border: s.borderBottomWidth !== '0px' && s.borderBottomStyle !== 'none' ? s.borderBottomColor : null } }
+
+  // Footer: the last footer-like box that holds a link directory (6+ links), sampled at its left edge.
+  const fcands = [...document.querySelectorAll('footer, [role=contentinfo]')].filter(e => visible(e) && linksIn(e) >= 6);
+  let footer = null;
+  if (fcands.length) { const el = fcands[fcands.length - 1], r = el.getBoundingClientRect(), y = Math.max(2, Math.min(innerHeight - 6, r.bottom - 6)), pt = document.elementFromPoint(6, y) || el;
+    const ls = [...el.querySelectorAll('a')].filter(visible); footer = { height: Math.round(r.height), background: bgOf(pt), text: ls.length ? fg(ls[0]) : fg(el), linkCount: ls.length } }
+
+  // Typography.
+  const first = sel => [...document.querySelectorAll(sel)].find(visible);
+  const paras = [...document.querySelectorAll('p')].filter(e => visible(e) && e.textContent.trim().length > 60), pmode = (() => { const m = new Map(); for (const e of paras) { const k = getComputedStyle(e).fontSize; m.set(k, (m.get(k) || 0) + 1) } return [...m.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] })(), p = paras.find(e => getComputedStyle(e).fontSize === pmode) || null, h1 = first('h1'), h2 = first('h2'), btnText = first('button, a[class*=btn], a[class*=button]');
+  const fonts = { heading: h1 ? text(h1) : null, subheading: h2 ? text(h2) : null, body: p ? text(p) : text(document.body), button: btnText ? text(btnText) : null };
+  const pageBg = bgOf(document.body) === '#FFFFFF' && !parse(getComputedStyle(document.body).backgroundColor)?.a ? bgOf(document.documentElement) : bgOf(document.body);
+
+  // Buttons: group visible buttons and button-like links by background and keep the most common coloured one.
+  const btns = [...document.querySelectorAll('button, a, [role=button]')].filter(visible).map(el => ({ el, r: el.getBoundingClientRect(), s: getComputedStyle(el) }))
+    .filter(x => x.r.height >= 28 && x.r.height <= 80 && x.r.width >= 60 && x.r.width <= 360 && parse(x.s.backgroundColor)?.a > .9);
+  const groups = new Map();
+  for (const b of btns) { const k = hex(parse(b.s.backgroundColor)); const g = groups.get(k) || { n: 0, b }; g.n++; groups.set(k, g) }
+  const sat = h => { const n = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return Math.max(...n) - Math.min(...n) };
+  const ranked = [...groups.entries()].map(([k, g]) => ({ k, ...g })).sort((a, b) => (sat(b.k) > 40) - (sat(a.k) > 40) || b.n - a.n);
+  const describe = g => g && ({ background: g.k, text: fg(g.b.el), radius: px(g.b.s.borderTopLeftRadius) ?? 0, padding: `${px(g.b.s.paddingTop)} ${px(g.b.s.paddingRight)}`, height: Math.round(g.b.r.height), fontSize: px(g.b.s.fontSize), fontWeight: g.b.s.fontWeight, count: g.n });
+  const primary = describe(ranked[0]), secondary = describe(ranked.find(g => g.k !== ranked[0]?.k));
+
+  // Cards: boxes of a card-like size with a visible radius, border or shadow.
+  const cards = [...document.querySelectorAll('div, article, li, section, a')].filter(visible).map(el => ({ el, r: el.getBoundingClientRect(), s: getComputedStyle(el) }))
+    .filter(x => x.r.width >= 220 && x.r.width <= 620 && x.r.height >= 120 && x.r.height <= 600 && (parseFloat(x.s.borderTopLeftRadius) >= 4)
+      && (x.s.boxShadow !== 'none' || (x.s.borderTopWidth !== '0px' && x.s.borderTopStyle !== 'none') || (parse(x.s.backgroundColor)?.a > .5)));
+  const mode = a => { const m = new Map(); for (const v of a) m.set(v, (m.get(v) || 0) + 1); return [...m.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] ?? null };
+  const card = cards.length >= 2 ? { count: cards.length, radius: px(mode(cards.map(x => x.s.borderTopLeftRadius))), background: mode(cards.map(x => hex(parse(x.s.backgroundColor) || { r: 255, g: 255, b: 255 }))), shadow: mode(cards.map(x => x.s.boxShadow)) === 'none' ? null : (mode(cards.map(x => x.s.boxShadow)) || '').slice(0, 120), padding: px(mode(cards.map(x => x.s.paddingTop))) } : null;
+
+  // Links.
+  const a = first('main a, p a, a');
+  const linkColour = a ? fg(a) : null;
+
+  // Colour usage by meaning, from custom properties and status-looking elements.
+  const usage = [];
+  const MEANING = [['confirm', /success|positive|confirm|valid|ok\b|green/i], ['danger', /danger|error|negative|destructive|cancel|critical|invalid|red\b/i], ['warning', /warn|caution|attention|amber|yellow/i], ['info', /\binfo\b|informational|notice/i]];
+  for (const el of document.querySelectorAll('[role=alert], [role=status], [class*=alert], [class*=banner], [class*=badge], [class*=toast], [class*=error], [class*=success], [class*=warning], [class*=danger]')) {
+    if (!visible(el)) continue; const cls = `${el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className} ${el.getAttribute('role') || ''}`;
+    for (const [role, re] of MEANING) if (re.test(cls)) { const bg = bgOf(el); usage.push({ role, background: bg, text: fg(el), via: 'element', hint: String(cls).slice(0, 50) }) }
+  }
+  return { viewport: { w: innerWidth, h: innerHeight }, pageBackground: pageBg, header, footer, fonts, primaryButton: primary, secondaryButton: secondary, card, linkColour, usage: usage.slice(0, 6) };
+}
+
+// Runs on the Node side: reads :root custom properties from the site's own stylesheets, which is where
+// brands name their confirm / danger / warning colours.
+async function cssVariables(page) {
+  const hrefs = await page.$$eval('link[rel=stylesheet]', a => a.map(x => x.href));
+  const found = new Map();
+  for (const href of hrefs.slice(0, 14)) {
+    let css; try { const r = await page.request.get(href, { timeout: 15000 }); if (!r.ok()) continue; css = (await r.text()).slice(0, 2_000_000) } catch { continue }
+    for (const m of css.matchAll(/--([a-z0-9-_]*?(?:success|positive|confirm|danger|error|negative|destructive|warning|caution|info|primary|brand|accent)[a-z0-9-_]*)\s*:\s*(#[0-9a-f]{6}|#[0-9a-f]{3})\b/gi)) {
+      const name = m[1].toLowerCase(); let v = m[2].toUpperCase(); if (v.length === 4) v = '#' + [...v.slice(1)].map(c => c + c).join('');
+      if (!found.has(name)) found.set(name, v);
+    }
+  }
+  const MEANING = { confirm: /success|positive|confirm/, danger: /danger|error|negative|destructive/, warning: /warning|caution/, info: /(^|[-_])info/ }, SKIP = /hover|active|pressed|state|focus|disabled|subtle|bolder|inverse|surface|on-|border|muted|selected/;
+  const status = {};
+  for (const [role, re] of Object.entries(MEANING)) {
+    const all = [...found.entries()].filter(([n]) => re.test(n));
+    const score = n => (/(base|default|main|medium|[-_](4|5|6)00)$|text/.test(n) ? 2 : 0) - (/(^|[-_])(50|100|200|bg|tint|light|lighter)([-_]|$)/.test(n) ? 3 : 0); const best = all.filter(([n]) => !SKIP.test(n)).sort((x, y) => score(y[0]) - score(x[0])); const pick = (best.length ? best : all).slice(0, 3);
+    if (pick.length) status[role] = pick.map(([name, hex]) => ({ name, hex }));
+  }
+  return { status, primary: [...found.entries()].filter(([n]) => /primary|brand|accent/.test(n) && !SKIP.test(n)).slice(0, 4).map(([name, hex]) => ({ name, hex })) };
+}
+
+const args = process.argv.slice(2).map(a => { const i = a.indexOf('='); return [a.slice(0, i), a.slice(i + 1)] });
+if (!args.length) { console.error('usage: node scripts/measure-style.mjs id=https://example.com ...'); process.exit(1) }
+const browser = await chromium.launch();
+const out = {};
+for (const [id, url] of args) {
+  const page = await browser.newPage({ viewport: VIEW });
+  try {
+    const res = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30000 });
+    await page.waitForTimeout(3500);
+    // Dismiss obvious cookie banners so they do not stand in for the real header or footer.
+    for (const t of ['Accept all', 'Accept All', 'Accept', 'I agree', 'Got it', 'Allow all']) { const b = page.getByRole('button', { name: t, exact: true }).first(); if (await b.count().catch(() => 0)) { await b.click({ timeout: 1500 }).catch(() => {}); break } }
+    await page.waitForTimeout(500);
+    const top = await page.evaluate(measure);
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await page.waitForTimeout(1500);
+    const bottom = await page.evaluate(measure);
+    const vars = await cssVariables(page).catch(() => ({}));
+    out[id] = { url, status: res?.status(), title: await page.title(), measuredAt: new Date().toISOString().slice(0, 10), ...top, footer: bottom.footer || top.footer, usage: [...top.usage, ...bottom.usage].slice(0, 8), tokensFromCss: vars };
+  } catch (e) { out[id] = { url, error: e.message.slice(0, 120) } }
+  await page.close();
+}
+await browser.close();
+console.log(JSON.stringify(out, null, 1));

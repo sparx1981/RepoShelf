@@ -38,7 +38,25 @@ const pv=await import('../dist/studio/styles-preview.mjs');
 const html=pv.mock(gl);assert.match(html,/font-family:/);assert.match(html,/border-radius:\d+px/);
 assert.notEqual(pv.mock(gl).replace(/#[0-9A-F]{6}/gi,''),pv.mock(STYLES.find(r=>r.id==='discord')).replace(/#[0-9A-F]{6}/gi,''),'previews differ by more than colour');
 const poppins=STYLES.find(r=>r.fonts[0]?.name==='Poppins');assert.ok(pv.fontPlan(poppins).real,'free Google fonts are shown as the real typeface');
-const lic=STYLES.find(r=>r.fonts[0]?.name==='Gotham');assert.ok(lic&&!pv.fontPlan(lic).real&&/stands in/.test(pv.fontPlan(lic).label),'licensed fonts are labelled as stand-ins');
+const lic=STYLES.find(r=>r.fonts[0]?.name==='Gotham');assert.ok(lic&&!pv.fontPlan(lic).real&&/stands in|closest free match/.test(pv.fontPlan(lic).label),'licensed fonts are labelled as stand-ins');
+const { MEASURED } = await import('../dist/studio/styles-measured.mjs');
+const FREE_MATCHES = new Set(['Inter','Hanken Grotesk','Fraunces','Figtree','Nunito','DM Sans','Newsreader']); // each confirmed to exist on Google Fonts
+const hexOk = h => /^#[0-9A-F]{6}$/.test(h);
+for (const [id, me] of Object.entries(MEASURED)) {
+  const r = STYLES.find(x => x.id === id); assert.ok(r, 'measured data belongs to a real kit: ' + id);
+  assert.match(me.url, /^https:\/\//); assert.match(me.date, /^\d{4}-\d{2}-\d{2}$/);
+  for (const k of ['header', 'footer']) if (me[k]) { assert.ok(hexOk(me[k].bg), id + ' ' + k + ' colour'); assert.ok(me[k].height >= 20 && me[k].height <= 3000, id + ' ' + k + ' height') }
+  if (me.button) { assert.ok(hexOk(me.button.bg) && hexOk(me.button.text), id + ' button colours'); assert.ok(me.button.radius >= 0) }
+  for (const [role, v] of Object.entries(me.status || {})) { assert.ok(['confirm', 'danger', 'warning', 'info'].includes(role)); assert.ok(hexOk(v.hex), id + ' ' + role) }
+  for (const k of ['body', 'heading']) { const f = me.match?.[k]; if (f) assert.ok(FREE_MATCHES.has(f.family), id + ' match is a verified free Google Font: ' + f.family) }
+  assert.ok(me.fonts?.body || me.fonts?.heading, id + ' records the fonts it measured');
+  const html = pv.mock(r); assert.doesNotMatch(html, /NaN|undefined|null/, id + ' mock');
+  if (me.header) assert.ok(html.includes(me.header.bg), id + ' mock uses the measured header colour');
+  if (me.footer) assert.match(html, /sm-foot/, id + ' mock draws the measured footer');
+  const panel = pv.measuredPanel(r); assert.match(panel, /Measured from site/); assert.doesNotMatch(panel, /NaN|undefined|null/, id + ' panel');
+  assert.ok(pv.googleFontsHref(STYLES).includes(pv.fontPlan(r).family.replace(/ /g, '+')), id + ' font is loaded');
+}
+assert.equal(pv.measuredPanel(STYLES.find(r => !MEASURED[r.id])), '', 'kits with no measurements show no panel');
 const none=STYLES.find(r=>!r.tokens);assert.match(pv.practice(none),/No spacing scale recorded/,'missing data is stated, not invented');
 assert.match(pv.googleFontsHref(STYLES),/^https:\/\/fonts\.googleapis\.com\/css2\?family=/);
 for(const r of STYLES.filter(r=>r.prov)){assert.ok(Object.values(r.prov).every(p=>p.n>=1)&&r.links.length>0&&r.notes.some(n=>/third-party/i.test(n)),'third-party data is counted, linked and explained: '+r.id);assert.match(pv.practice(r),/Third-party/,'third-party badge shows: '+r.id)}

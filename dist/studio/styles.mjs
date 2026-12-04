@@ -2,7 +2,7 @@
 // mock-up preview, copyable CSS variables and a prompt for AI tools.
 // Everything renders locally from styles-data.mjs; no logos are shown or fetched.
 import { STYLES, STYLE_SOURCES } from '/studio/styles-data.mjs';
-import { mock, practice, coverage, googleFontsHref, readableOn, provenanceBadge } from '/studio/styles-preview.mjs';
+import { mock, practice, measuredPanel, coverage, googleFontsHref, readableOn, provenanceBadge } from '/studio/styles-preview.mjs';
 
 const HEX = /^#[0-9A-F]{6}$/i;
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -81,7 +81,7 @@ export function stylesTool({ status = () => {} } = {}) {
 <h3>Colours</h3><div class="styles-chips">${r.colours.map(c => `<button type="button" class="styles-chip" data-hex="${safeHex(c.hex)}" aria-label="Copy ${esc(c.name)} ${esc(c.hex)}"><span style="background:${safeHex(c.hex)}"></span><b>${esc(c.name)}</b><code>${esc(safeHex(c.hex).toUpperCase())}</code><em>${esc(c.role)}</em></button>`).join('')}</div>
 ${r.alt ? `<p class="styles-note">${esc(r.alt)}</p>` : ''}
 <h3>Typography ${provenanceBadge(r, 'fonts')}</h3>${r.fonts.length ? `<ul>${r.fonts.map(f => `<li><strong>${esc(f.name)}</strong> <span>${esc(f.note)}</span></li>`).join('')}</ul><p class="styles-note">Free typefaces are shown as themselves. Licensed ones are shown in a similar free font and labelled below.</p>` : '<p class="styles-note">No typeface was stated in the sources read.</p>'}
-${practice(r)}${tokenBlock(r)}<h3>Rules and notes</h3><ul>${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
+${practice(r)}${measuredPanel(r)}${tokenBlock(r)}<h3>Rules and notes</h3><ul>${r.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>
 <h3>Sources</h3><ul>${r.links.map(l => `<li><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}</a></li>`).join('')}</ul>
 <p class="styles-note">Brand names and marks belong to their owners. This record holds colour and type information only, not logos. Checked 4 December 2026.</p>
 <div class="styles-actions"><button type="button" class="button" data-act="prompt">Copy AI prompt</button><button type="button" class="button outline" data-act="css">Copy CSS variables</button><button type="button" class="button outline" data-act="close">Close</button></div>`;
