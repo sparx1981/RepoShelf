@@ -123,3 +123,9 @@ The **Styles** tab (`#styles`) is a searchable library of brand colour and type 
 - **Round 3 prompt:** `docs/GEMINI_STYLE_SOURCES_PROMPT_3.md` replaces round 2. It reports the guessed-path 404s, mislabelled or unofficial PDFs and made-up hex codes from earlier answers, allows official text-based PDFs, and raises the limit to 250 candidates. Regenerate it after each batch.
 - **Round 2 prompt:** `docs/GEMINI_STYLE_SOURCES_PROMPT_2.md` lists every source that failed and why, asks Gemini for replacements, and adds a focus on consumer brands.
 - **Finding more sources:** `docs/GEMINI_STYLE_SOURCES_PROMPT.md` is a ready-made prompt for asking Gemini to suggest readable, first-party sources (token files, documentation pages) for the next batch, with the list of systems already covered or found unreadable.
+
+## Style previews and data gaps
+
+- Previews are built in `dist/studio/styles-preview.mjs` from what a record holds: its first typeface (real if free on Google Fonts, otherwise a labelled free stand-in), corner radius, spacing steps and type sizes. Missing data is shown as missing (struck-through chips on cards, dashed boxes in "In practice"), never filled with a made-up value.
+- Data that did not come from the brand's own guide is marked with `prov: { fonts: { n } }` on the record (`n` is how many independent third-party sources agree). The record note and links must say so; a test enforces this.
+- Gap audit (105 records): 42 had no typeface, 75 had no spacing, radius or type sizes, 23 had five or fewer colours. First pass filled MUI, Mantine, Tailwind, Ant Design, Elastic and GitHub tokens from their repositories, and typefaces for Canva, Discord (official pages) and Duolingo, Stripe, Twitch, Mailchimp (third-party, three sources each).

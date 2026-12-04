@@ -41,5 +41,6 @@ const poppins=STYLES.find(r=>r.fonts[0]?.name==='Poppins');assert.ok(pv.fontPlan
 const lic=STYLES.find(r=>r.fonts[0]?.name==='Gotham');assert.ok(lic&&!pv.fontPlan(lic).real&&/stands in/.test(pv.fontPlan(lic).label),'licensed fonts are labelled as stand-ins');
 const none=STYLES.find(r=>!r.tokens);assert.match(pv.practice(none),/No spacing scale recorded/,'missing data is stated, not invented');
 assert.match(pv.googleFontsHref(STYLES),/^https:\/\/fonts\.googleapis\.com\/css2\?family=/);
+for(const r of STYLES.filter(r=>r.prov)){assert.ok(Object.values(r.prov).every(p=>p.n>=1)&&r.links.length>0&&r.notes.some(n=>/third-party/i.test(n)),'third-party data is counted, linked and explained: '+r.id);assert.match(pv.practice(r),/Third-party/,'third-party badge shows: '+r.id)}
 for(const r of STYLES){assert.ok(!/NaN|undefined|null/.test(pv.mock(r)+pv.practice(r)),'no bad values in preview for '+r.id)}}
 console.log('PASS: Styles library has 105 sourced records, safe hex values, search fields, CSS variables and AI prompts.');
