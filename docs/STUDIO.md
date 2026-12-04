@@ -152,6 +152,13 @@ Use of the data: *Copy CSS variables* now adds header, footer, button, card, inp
 
 Limits: link and text colours come from the first prominent link and paragraph in the page body and can pick a button-like link; section padding and grid are the most common value on the home page only; dark mode is only found where the site follows the device setting.
 
+### Game Dev term previews
+
+The 34 Game Dev terms pair plain-language explanations and copyable implementation prompts with labelled canvas illustrations. Persistent captions explain what to watch for; timing-sensitive jump and impact examples explicitly say when they are slowed down. The quaternion preview uses spherical interpolation of 3D orientations, and the A* preview draws an actual search followed by its shortest four-direction route.
+
+Pause previews holds the current frames; Replay resets one preview (remaining paused if playback is paused). Only visible canvases advance, and playback suspends in hidden documents, other Studio tabs and the Sound subtab. Reduced motion uses informative still frames and disables playback controls. Captions remain available to screen readers and do not announce animation frames.
+
+Run `node tests/studio-gamedev.mjs` for catalogue, jump timing, quaternion and pathfinding checks. With the local server running, `node scripts/verify-studio-gamedev.mjs` checks all 34 canvases in Chromium, pause/replay, clipboard copy, keyboard navigation, reduced motion and 320–1440px layouts. It accepts the same `REPOSHELF_PLAYWRIGHT_MODULE`, `REPOSHELF_CHROMIUM_PATH` and `REPOSHELF_STUDIO_TEST_URL` overrides as the Studio browser checks; optional `REPOSHELF_GAMEDEV_SCREENSHOTS` writes visual review captures.
 ### Saving Styles and organising boards
 
 Styles can be added to My collection from their cards or detail dialogs. Saves use `ss:styles/<catalogue-id>` and a server-built snapshot from the shipped Styles catalogue; unknown IDs and browser-provided names are not trusted. Existing sign-in and legal checks apply. Saving twice is guarded while a request is pending, failures leave the previous state intact, and saved state loads across all collection pages.
