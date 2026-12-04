@@ -7,7 +7,7 @@ assert.match(html,/id="studio-tab-styles"[^>]*aria-controls="studio-styles"[^>]*
 for(const id of ['styles-search','styles-tier','styles-tag','styles-count','styles-grid','styles-dialog','styles-detail'])assert.ok(html.includes(`id="${id}"`),'missing '+id);
 assert.match(js,/'styles'/,'router knows the styles tab');
 const {STYLES,STYLE_SOURCES}=await import('../dist/studio/styles-data.mjs');
-assert.equal(STYLES.length,80,'25 brand records plus 38 design systems and guides');
+assert.equal(STYLES.length,84,'25 brand records plus 38 design systems and guides');
 assert.equal(new Set(STYLES.map(r=>r.id)).size,STYLES.length,'unique ids');
 const hex=/^#[0-9A-F]{6}$/i;
 for(const r of STYLES){
@@ -20,7 +20,7 @@ for(const r of STYLES){
  for(const k of ['spacing','radius','type'])for(const x of r.tokens?.[k]||[])assert.ok(x.n&&/^[0-9a-z.%/ ]+$/i.test(x.v),r.id+' token '+k+' '+x.v);
  assert.ok(!/logo (file|image|svg)/i.test(JSON.stringify(r.links)),'no logo files');
 }
-assert.ok(STYLES.filter(r=>r.tier==='official').length>=59,'official-tier records exist');
+assert.ok(STYLES.filter(r=>r.tier==='official').length>=60,'official-tier records exist');
 assert.ok(STYLES.filter(r=>r.tokens).length>=27,'design-system records carry tokens');
 const src=(await readFile(new URL('studio/styles.mjs',root),'utf8')).replace("'/studio/styles-data.mjs'",JSON.stringify(pathToFileURL(new URL('studio/styles-data.mjs',root).pathname).href));
 const dir=await mkdtemp(join(tmpdir(),'styles-'));await writeFile(join(dir,'s.mjs'),src);
@@ -33,4 +33,4 @@ assert.match(prompt,/#5865F2/);assert.match(prompt,/do not use Discord's name, l
 assert.ok(!/merchandise|look and feel/.test(prompt),'logo and usage rules are not pushed into style prompts');
 assert.match(aiPrompt(STYLES.find(r=>r.id==='vercel')),/sentence case/,'documented rules reach the prompt');
 const gl=STYLES.find(r=>r.id==='gitlab');assert.match(cssVariables(gl),/--gitlab-space-8: 8px;/);assert.match(cssVariables(gl),/--gitlab-radius-md-default: 4px;/);assert.match(aiPrompt(gl),/Spacing scale: 0px, 1px/);
-console.log('PASS: Styles library has 80 sourced records, safe hex values, search fields, CSS variables and AI prompts.');
+console.log('PASS: Styles library has 84 sourced records, safe hex values, search fields, CSS variables and AI prompts.');
