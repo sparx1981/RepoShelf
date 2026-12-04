@@ -46,3 +46,18 @@ calls.length=0;r=await run('GET','/api/collection?kind=prompts');
 assert.match(decodeURIComponent(calls.find(c=>c.path==='/rest/v1/user_likes').search),/project_id=like\.ss:\*/);
 assert.equal(r.data.items[0].id,'ss:siteshelf/budget-planner');
 console.log('PASS: prompts can be saved to My collection with a server-built snapshot, only when published, only by signed-in members; projects and prompts are listed separately.');
+
+// Styles are resolved from the shipped catalogue, never a browser snapshot or prompt table.
+calls.length=0;r=await run('PUT','/api/collection',{body:{id:'ss:styles/stripe',repo:{name:'forged'}}});
+assert.equal(r.status,200);
+const styleSave=calls.find(c=>c.path.endsWith('reposhelf_save_bookmark'));
+assert.equal(styleSave.body.snapshot.name,'Stripe');assert.equal(styleSave.body.snapshot.category,'Style');
+assert.equal(styleSave.body.snapshot.source,'styles');assert.equal(styleSave.token,'member');
+assert.ok(!calls.some(c=>c.path==='/rest/v1/ss_prompts'));
+assert.equal((await run('PUT','/api/collection',{body:{id:'ss:styles/not-in-the-catalogue'}})).status,404);
+assert.equal((await run('PUT','/api/collection',{body:{id:'ss:styles/../stripe'}})).status,400);
+assert.equal((await run('PUT','/api/collection',{token:'forged',body:{id:'ss:styles/stripe'}})).status,401);
+assert.equal((await run('GET','/api/collection?kind=prompts&cursor=ss%3Astyles%2Fstripe')).status,200);
+assert.equal((await run('DELETE','/api/collection',{body:{id:'ss:styles/stripe'}})).status,200);
+assert.deepEqual(calls.at(-1).body,{project:'ss:styles/stripe',liked:false});
+console.log('PASS: Styles use validated catalogue snapshots, authenticated saves, removal and collection pagination.');
