@@ -14,6 +14,8 @@ Recipes and preview code are intentionally public. The gate controls supported e
 - Colour ramps: eleven 50–950 steps, with the supplied brand colour retained at 500. OKLCH lightness, gamut mapping and measured black/white text contrast produce CSS variables, a Tailwind theme or JSON.
 - ASCII: local text or PNG/JPEG/WebP input, luminance mapping, character ramps and Floyd–Steinberg dithering. Uploaded files are bounded to 12 MB and 20 megapixels before decoding. Fit and actual-size previews retain full-resolution text/SVG/PNG exports.
 
+- Living ASCII (a mode inside ASCII & dither): turns an image into a field of swaying strands with a glyph layer that follows them, as a seamless loop. Style, crop shape, sway, density, wind, light and loop length are adjustable; exports are a PNG frame or a 30 fps video (MP4, or WebM where H.264 encoding is unavailable) encoded in the browser. Needs WebGL 2; video needs WebCodecs. The renderer is [yusen-dev/living-ascii](https://github.com/yusen-dev/living-ascii) (MIT), kept in `lib/living-ascii/` and bundled with three.js and Mediabunny by `npm run studio:living` into `dist/studio/living-engine.mjs`, which loads only when the mode is opened.
+
 Shared links include tool settings and text, never uploaded image data. Preview contrast is sampled from the headline area; it does not certify arbitrary content placed on the background.
 
 ## UI components
