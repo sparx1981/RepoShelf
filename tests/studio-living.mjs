@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {livingState,livingFrame} from '../dist/studio/living.mjs';
-import {livingBundle} from '../scripts/build-living-ascii.mjs';
+import {livingState,livingFrame,livingHTML} from '../dist/studio/living.mjs';
+import {livingBundle,livingPlayer} from '../scripts/build-living-ascii.mjs';
 
 assert.deepEqual(livingState({view:'x',shape:'__proto__',amp:99,loop:'nope',size:5}),{...livingState(),amp:2});
 const original=livingFrame(1000,1500,livingState(),1280);
@@ -16,4 +16,9 @@ for(const key of [...Object.keys(livingState()),'preview','play','phase','detail
 assert(source.includes('/studio/living-engine.mjs'));
 const committed=await readFile(new URL('../dist/studio/living-engine.mjs',import.meta.url),'utf8');
 assert.equal(committed.replace(/\r\n/g,'\n'),await livingBundle(),'Run npm run studio:living and commit the result.');
+const player=await readFile(new URL('../dist/studio/living-player.mjs',import.meta.url),'utf8');
+assert.equal(player.replace(/\r\n/g,'\n'),await livingPlayer(),'Run npm run studio:living and commit the result.');
+const page=livingHTML(player,{src:'data:,</script><!--'});
+assert.equal(page.match(/<\/script/gi).length,1,'Embedded code cannot close the script early');assert(!page.includes('<!--'));
+new Function(page.slice(page.indexOf('<script>')+8,page.lastIndexOf('</script>')));
 console.log('PASS: Living ASCII settings are bounded, crops stay inside the image, controls exist and the engine bundle is current.');

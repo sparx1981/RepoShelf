@@ -1,7 +1,7 @@
 // Controls for the Living ASCII mode. The renderer is a separate bundle,
 // loaded the first time the mode is opened.
 import {dimensions} from './ascii.mjs';
-const ENGINE='/studio/living-engine.mjs?v=1',SAMPLE='/studio/living-sample.webp',PREVIEW_EDGE=1280;
+const ENGINE='/studio/living-engine.mjs?v=1',PLAYER='/studio/living-player.mjs?v=1',SAMPLE='/studio/living-sample.webp',PREVIEW_EDGE=1280;
 const SHAPES={original:0,landscape:16/9,portrait:9/16,square:1};
 const limit=(value,min,max,fallback)=>{const n=Number(value);return value!==''&&value!==null&&Number.isFinite(n)?Math.min(max,Math.max(min,n)):fallback};
 export function livingState(v={}){return {view:v.view==='flow'?'flow':'ascii',shape:Object.hasOwn(SHAPES,v.shape)?v.shape:'original',focusX:limit(v.focusX,0,100,50),focusY:limit(v.focusY,0,100,50),autoWind:v.autoWind!==false,wind:limit(v.wind,-180,180,30),light:limit(v.light,0,360,130),amp:limit(v.amp,.2,2,1),density:limit(v.density,.5,1.5,1),loop:limit(v.loop,4,20,12),size:[1280,1920,3840].includes(Number(v.size))?Number(v.size):1280}}
@@ -13,6 +13,11 @@ export function livingFrame(imageWidth,imageHeight,state,edge){
   const width=even(aspect>=1?edge:edge*aspect),height=even(aspect>=1?edge/aspect:edge);
   let w=imageWidth,h=imageHeight;if(w/h>width/height)w=Math.max(1,Math.round(h*width/height));else h=Math.max(1,Math.round(w*height/width));
   return {width,height,crop:{x:Math.round((imageWidth-w)*state.focusX/100),y:Math.round((imageHeight-h)*state.focusY/100),width:w,height:h}};
+}
+// A single self-contained page: the player script, the cropped image and the settings.
+export function livingHTML(player,config){
+  const safe=text=>text.replace(/<\/(script)/gi,'<\\/$1').replace(/<!--/g,'<\\!--');
+  return `<!doctype html>\n<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Living ASCII</title>\n<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{display:block;width:100%;height:100%;object-fit:cover}</style>\n<canvas id="bg" aria-hidden="true"></canvas>\n<script>\n${safe(player)}\nplayLivingAscii(document.getElementById('bg'),${safe(JSON.stringify(config))});\n</script></html>\n`;
 }
 export function livingTool({change,status}){
   const $=id=>document.getElementById('living-'+id),reduce=matchMedia('(prefers-reduced-motion: reduce)');
@@ -29,14 +34,19 @@ export function livingTool({change,status}){
   function sync(){cancelAnimationFrame(raf);raf=0;last=0;$('play').textContent=playing?'Pause animation':'Play animation';$('play').setAttribute('aria-pressed',String(playing));if(active&&playing&&engine&&!exporting)raf=requestAnimationFrame(tick)}
   async function loadSample(){const response=await fetch(SAMPLE);if(!response.ok)throw Error('The sample image could not be loaded. Choose your own image instead.');return createImageBitmap(await response.blob())}
   function release(){cancelAnimationFrame(raf);raf=0;engine?.dispose();engine=null}
-  function build(edge){
+  function crop(edge){
     const frame=livingFrame(image.width,image.height,state,edge),source=document.createElement('canvas');source.width=frame.crop.width;source.height=frame.crop.height;
     source.getContext('2d').drawImage(image,frame.crop.x,frame.crop.y,frame.crop.width,frame.crop.height,0,0,source.width,source.height);
+    return {frame,source};
+  }
+  const options=()=>({wind:state.autoWind?null:state.wind,light:state.light,amp:state.amp,density:state.density});
+  function build(edge){
+    const {frame,source}=crop(edge);
     release();
     canvas=document.createElement('canvas');canvas.setAttribute('role','img');canvas.setAttribute('aria-label','Living ASCII preview');
     canvas.addEventListener('webglcontextlost',event=>{if(event.target===canvas&&engine){event.preventDefault();release();status('The graphics context was lost. Change a setting to restart the preview, or choose a smaller size.',true)}});
     $('preview').replaceChildren(canvas);
-    engine=module.createEngine(canvas,{image:source,width:frame.width,height:frame.height,wind:state.autoWind?null:state.wind,light:state.light,amp:state.amp,density:state.density});
+    engine=module.createEngine(canvas,{image:source,width:frame.width,height:frame.height,...options()});
   }
   async function rebuild(){
     if(!active||exporting)return;const mine=++epoch;
@@ -71,9 +81,21 @@ export function livingTool({change,status}){
   $('use-sample').onclick=()=>{loadEpoch++;image?.close();image=null;$('file').value='';$('use-sample').hidden=true;void rebuild()};
   // Controls are locked during an export so the image and settings cannot change under it.
   function lock(on){exporting=on;$('settings').disabled=on;$('play').disabled=on;$('phase').disabled=on;$('cancel').hidden=!on}
-  // format: 'png' (current frame) or 'video' (one whole loop). Returns null if cancelled.
+  // The page renders live, so its size is capped at 1920 px to stay smooth.
+  async function page(){
+    if(!image)throw Error('Wait for the preview to appear, then try again.');
+    const {frame,source}=crop(Math.min(1920,state.size)),scaled=document.createElement('canvas');
+    // the image only needs to be as large as the frame it fills
+    const scale=Math.min(1,frame.width/source.width);scaled.width=Math.max(1,Math.round(source.width*scale));scaled.height=Math.max(1,Math.round(source.height*scale));
+    scaled.getContext('2d').drawImage(source,0,0,scaled.width,scaled.height);
+    const config={src:scaled.toDataURL('image/webp',.9),mode:state.view,seconds:state.loop,width:frame.width,height:frame.height,...options()};
+    const response=await fetch(PLAYER);if(!response.ok)throw Error('The HTML export could not be prepared. Please try again.');
+    return {blob:new Blob([livingHTML(await response.text(),config)],{type:'text/html;charset=utf-8'}),name:`reposhelf-living-${config.mode}.html`};
+  }
+  // format: 'png' (current frame), 'video' (one whole loop) or 'html' (live page). Returns null if cancelled.
   async function file(format){
     if(exporting)throw Error('An export is already running.');
+    if(format==='html')return page();
     if(!engine)throw Error('Wait for the preview to appear, then try again.');
     clearTimeout(timer);epoch++;cancel=false;const mode=state.view;lock(true);sync();
     try{
